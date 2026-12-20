@@ -1,4 +1,4 @@
-"""Undo: the one step that takes back an agent's write, or a person's filing.
+"""Undo: the one step that takes back an agent's write, a person's own, or a filing.
 
 An agent's changes apply at once and reach a person as writes (``by_write``): what one
 agent write did to one item is one change, to review and to undo. A write that made its
@@ -10,6 +10,10 @@ person's No to a Proposed item (``reopen_capture``). When anything the write set
 changed since, Undo writes nothing, and the review shows both values instead of Undo.
 Each undo is a change of its own that names the one it reverses; the write's changes
 move to ``undone``, and undone writes are counted per token.
+
+A person's own write to an item undoes the same way, from the toast that follows it.
+An item's position never counts as changed since: its number shifts when another item in
+its group moves. The item goes back to the place it had.
 
 A person's filing or dismissal of a capture undoes the same way, from the Captured
 section, by either person (``check_capture_actor``): the capture opens again, and an
@@ -35,6 +39,7 @@ from src.application.use_cases._shared.home_writes import (
     apply_item_changes,
     as_text,
     field_value,
+    lock_order,
     require_item_for_update,
 )
 from src.application.use_cases.home.decisions import reopen_decision
@@ -169,7 +174,7 @@ async def _undo_of(
     moved = [
         Moved(f, c.new_value, now)
         for f, (c, _) in restore.items()
-        if (now := as_text(field_value(item, f))) != c.new_value
+        if f != "position" and (now := as_text(field_value(item, f))) != c.new_value
     ]
     # The change that filed a capture onto the item; a No's reopening of one sets none.
     filing = next(
@@ -301,7 +306,7 @@ async def _undo_choice(
     decision: Item,
     items: Mapping[UUID, Item],
 ) -> bool:
-    """Undo an agent's choice by reopening its decision, and mark every change the
+    """Undo a choice by reopening its decision, and mark every change the
     choice made (on the decision, its options, and their work) undone. False, and
     nothing written, when the decision's status changed since the choice."""
     key = (write_at.at, write_at.token_name)
@@ -331,7 +336,8 @@ async def _chosen_in(
     items: Mapping[UUID, Item],
 ) -> Item | None:
     """The decision whose choice the write is part of (on the decision or one of its
-    options), else None. A choice undoes by reopening its decision."""
+    options), else None. A choice undoes by reopening its decision. A person's move from
+    Decided to Final is no choice of their own: the other person's stands under it."""
     parent = items.get(item.parent_id) if item.parent_id else None
     decision = item if item.type == "decision" else parent
     if decision is None or decision.type != "decision":
@@ -340,6 +346,7 @@ async def _chosen_in(
     chose = any(
         c.field == "status"
         and c.new_value in {"decided", "final"}
+        and not (c.actor_kind == "person" and c.old_value == "decided")
         and c.state == "applied"
         and (c.at, c.token_name) == (first.at, first.token_name)
         for c in await uow.changes.list_for_records([decision.id])
@@ -357,21 +364,29 @@ async def undo_change(
     """Undo the write that made the change, as one change: False, and nothing written,
     when anything it set changed since. An agent's write: the item's owner undoes it,
     or its owner before the write (``reviews_write``); the capture's person may also
-    undo a write that only filed their capture. A party merge undoes whole, from any
+    undo a write that only filed their capture. A person's own write to an item: they
+    undo it, whoever owns the item. A party merge undoes whole, from any
     change it made, by either person (``undo_merge``). A
     person's filing or dismissal of a capture (the change on the capture): as
     ``check_capture_actor`` allows."""
     if ctx.actor.kind != "person":
         raise ForbiddenError("A person undoes a change")
-    # No party merges, or has its merge undone, from here on. Before any row, the order
-    # in which a merge locks.
-    await uow.parties.lock_names()
+    # No party merges, or has its merge undone, from here on, and no item is placed.
+    await lock_order(uow)
     change = await _change(uow, change_id)
     if change.record_kind == CAPTURE and change.actor_kind == "person":
         return await _undo_handling(uow, ctx, change)
     recorder = ChangeRecorder.start(ctx)
-    if change.actor_kind != "agent" or change.state != "applied":
-        raise ValidationError("Only an agent's applied change can be undone")
+    person = ctx.actor.person_id
+    own = (change.record_kind, change.actor_kind, change.person_id) == (
+        ITEM,
+        "person",
+        person,
+    )
+    if not (own or change.actor_kind == "agent") or change.state != "applied":
+        raise ValidationError(
+            "Only an agent's applied change, or your own to an item, can be undone"
+        )
     merge = await merge_of(uow, change)
     if merge or change.record_kind in ON_ITEM | RECORDS:
         return await (
@@ -385,9 +400,8 @@ async def undo_change(
     if _sets_gone_field(write):
         raise ValidationError(_GONE_FIELD)
     undo = await _undo_of(uow, write, item)
-    person = ctx.actor.person_id
     only_filed = undo.filed[1] if undo.filed and not undo.restore else None
-    if not reviews_write(person, write, item, items) and (
+    if not (own or reviews_write(person, write, item, items)) and (
         only_filed is None or only_filed.person_id != person
     ):
         raise ForbiddenError(

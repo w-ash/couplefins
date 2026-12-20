@@ -1,4 +1,4 @@
-"""v1.19.0: phases, a project's phase and priority, a step's position, moves, and the
+"""v1.19.0: phases, a project's phase and priority, an item's position, moves, and the
 batch that applies them all at once or not at all."""
 
 from collections.abc import Callable
@@ -57,6 +57,17 @@ class World:
         )
         assert response.status_code == 200, response.text
         return response.json()
+
+    async def place(self, title: str, position: int | None) -> dict[str, Any]:
+        return await self.call(
+            "update_item",
+            item=self.refs[title],
+            changes={"position": position},
+            **SAID,
+        )
+
+    async def positions(self, *titles: str) -> list[int | None]:
+        return [(await self.item(t))["position"] for t in titles]
 
     async def phases(self) -> list[dict[str, Any]]:
         return (await self.call("list_phases"))["phases"]
@@ -199,26 +210,58 @@ class TestOrderFields:
                 **SAID,
             )
             assert {f["outcome"] for f in out["fields"]} == {"applied"}
-            step = await w.call(
-                "update_item",
-                item=w.refs["Set posts"],
-                changes={"position": 2},
-                **SAID,
-            )
-            assert step["fields"][0]["outcome"] == "applied"
+            assert [f["field"] for f in out["fields"]] == [
+                "phase_id",
+                "priority",
+                "position",
+            ]
             fence = await w.read("Fence")
             assert (fence["phase"], fence["priority"], fence["position"]) == (
                 "Phase A",
                 "must",
-                None,
+                0,
             )
-            assert (await w.read("Set posts"))["position"] == 2
+            assert await w.positions("Shed", "Gate") == [0, 1]
+
+    async def test_position_inserts_and_renumbers(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            out = await w.place("Gate", 0)
+            assert out["fields"] == [
+                {"field": "position", "outcome": "applied", "old": "2", "new": "0"}
+            ]
+            assert await w.positions("Gate", "Fence", "Shed") == [0, 1, 2]
+            await w.place("Hang rails", 0)
+            assert await w.positions("Hang rails", "Set posts") == [0, 1]
+            history = await read_history(client, w.auth, w.ids["Set posts"])
+            assert [c["new_value"] for c in history if c["field"] == "position"] == [
+                "0"
+            ], "a shift is no change"
+
+    async def test_position_past_the_end_lands_last(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            out = await w.place("Fence", 9)
+            assert out["fields"][0]["new"] == "2"
+            assert await w.positions("Shed", "Gate", "Fence") == [0, 1, 2]
+
+    async def test_null_position_puts_last(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            out = await w.place("Set posts", None)
+            assert out["fields"][0]["new"] == "1"
+            assert await w.positions("Hang rails", "Set posts") == [0, 1]
+            added = await w.call(
+                "add_item", type="task", title="Dig", parent=w.refs["Fence"],
+                fields={"position": 0}, **SAID,
+            )  # fmt: skip
+            assert (await w.call("get_item", item=added["ref"]))["position"] == 0
+            assert await w.positions("Hang rails", "Set posts") == [1, 2]
 
     @pytest.mark.parametrize(
         ("title", "changes", "message"),
         [
             ("Set posts", {"priority": "must"}, "Only a project has a phase"),
-            ("Fence", {"position": 1}, "Only an item under another has a position"),
             ("Set posts", {"position": -1}, "changes.position"),
             ("Fence", {"priority": "maybe"}, "changes.priority"),
         ],
@@ -239,12 +282,6 @@ class TestMoves:
     async def test_a_step_moves_to_another_project_and_undoes(self) -> None:
         async with mcp_app() as client:
             w = await _world(client)
-            await w.call(
-                "update_item",
-                item=w.refs["Set posts"],
-                changes={"position": 3},
-                **SAID,
-            )
             moved = await w.call(
                 "move_item",
                 item=w.refs["Set posts"],
@@ -260,14 +297,16 @@ class TestMoves:
                 "status": "open",
                 "parent": w.refs["Shed"],
                 "was": {"type": "task", "parent": w.refs["Fence"]},
-                "cleared": {"position": "3"},
+                "cleared": {},
                 "url": f"/home/tasks/{w.ids['Set posts']}",
                 "undo_url": "/home/review",
             }
             assert (await w.item("Set posts"))["parent_id"] == w.ids["Shed"]
+            assert await w.positions("Level the base", "Set posts") == [0, 1]
+            assert await w.positions("Hang rails") == [0]
             assert await w.undo_last("Set posts") is True
             assert (await w.item("Set posts"))["parent_id"] == w.ids["Fence"]
-            assert (await w.read("Set posts"))["position"] == 3
+            assert await w.positions("Set posts", "Hang rails") == [0, 1]
 
     async def test_a_project_becomes_a_step_and_undoes(self) -> None:
         async with mcp_app() as client:
@@ -372,7 +411,7 @@ class TestMoves:
             assert out.get("code") == "VALIDATION_ERROR", out
             assert "never done" in out["error"]
 
-    async def test_undoing_an_older_move_keeps_a_newer_position(self) -> None:
+    async def test_undoing_an_older_move_gives_back_the_place_it_had(self) -> None:
         async with mcp_app() as client:
             w = await _world(client)
             await w.call(
@@ -382,12 +421,8 @@ class TestMoves:
                 parent=w.refs["Shed"],
                 **SAID,
             )
-            await w.call(
-                "update_item",
-                item=w.refs["Hang rails"],
-                changes={"position": 4},
-                **SAID,
-            )
+            await w.place("Hang rails", 0)
+            assert await w.positions("Hang rails", "Level the base") == [0, 1]
             writes = await agent_changes(w.alice)
             move = next(
                 x
@@ -400,7 +435,8 @@ class TestMoves:
             )
             assert undone.json()["undone"] is True
             assert (await w.item("Hang rails"))["parent_id"] == w.ids["Fence"]
-            assert (await w.read("Hang rails"))["position"] == 4
+            assert await w.positions("Set posts", "Hang rails") == [0, 1]
+            assert await w.positions("Level the base") == [0]
 
     @pytest.mark.parametrize(
         ("tool", "arguments", "path"),
@@ -515,7 +551,8 @@ class TestBatch:
             assert [c["outcome"] for c in out["changes"]] == ["would apply"] * 2
             assert out["changes"][0]["phase"]["id"] is None
             assert out["changes"][1]["fields"] == [
-                {"field": "phase_id", "old": None, "new": None}
+                {"field": "phase_id", "old": None, "new": None},
+                {"field": "position", "old": "0", "new": "0"},
             ]
             assert await w.phases() == []
             assert (await w.read("Fence"))["phase"] is None
@@ -627,8 +664,61 @@ class TestBatch:
             assert await w.undo_last("Fence") is True
             assert (await w.read("Fence"))["priority"] is None
 
+    async def test_batch_positions_in_order_give_that_order(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            for title in ("Dig", "Paint"):
+                await w.add(title, "task", "Fence")
+            sent = ["Paint", "Hang rails", "Set posts", "Dig"]
+            out = await w.call(
+                "apply_batch",
+                changes=[
+                    {"kind": "update_item", "item": w.refs[title], "position": n}
+                    for n, title in enumerate(sent)
+                ],
+                **SAID,
+            )
+            assert out["count"] == 4
+            assert await w.positions(*sent) == [0, 1, 2, 3]
+
 
 class TestReads:
+    async def test_search_items_lists_in_home_order(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            await w.call(
+                "apply_batch",
+                changes=[
+                    {"kind": "set_phase", "name": "Later", "position": 2},
+                    {"kind": "set_phase", "name": "Soon", "position": 1},
+                    {"kind": "update_item", "item": w.refs["Fence"], "phase": "Later"},
+                    {"kind": "update_item", "item": w.refs["Gate"], "phase": "Later",
+                     "priority": "could"},
+                    {"kind": "update_item", "item": w.refs["Hang rails"],
+                     "position": 0},
+                ],
+                **SAID,
+            )  # fmt: skip
+            found = await w.call("search_items")
+            assert [i["title"] for i in found["items"]] == [
+                "Gate",
+                "Fence",
+                "Hang rails",
+                "Set posts",
+                "Shed",
+                "Level the base",
+            ]
+
+    async def test_under_lists_in_position_order(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            await w.place("Hang rails", 0)
+            under = (await w.read("Fence"))["under"]
+            assert [u.split(" ", 1)[1] for u in under] == [
+                "Hang rails (ready)",
+                "Set posts (ready)",
+            ]
+
     async def test_the_export_shows_phases_and_order_fields(self) -> None:
         async with mcp_app() as client:
             w = await _world(client)
@@ -693,26 +783,20 @@ async def test_agent_read_reads_phases_but_writes_nothing(tool: str) -> None:
 
 
 async def test_undo_restores_a_field_a_batch_changed_twice() -> None:
-    """A batch that sets a step's position, then moves it, which clears the position:
-    the undo gives back the position from before the batch."""
+    """A batch that sets a step's position, then moves it, which sets it again: the undo
+    gives back the position from before the batch."""
     async with mcp_app() as client:
         w = await _world(client)
         await w.call(
-            "update_item",
-            item=w.refs["Set posts"],
-            changes={"position": 3},
-            **SAID,
-        )
-        await w.call(
             "apply_batch",
             changes=[
-                {"kind": "update_item", "item": w.refs["Set posts"], "position": 5},
+                {"kind": "update_item", "item": w.refs["Set posts"], "position": 1},
                 {"kind": "move_item", "item": w.refs["Set posts"], "type": "task",
                  "parent": w.refs["Shed"]},
             ],
             **SAID,
         )  # fmt: skip
-        assert (await w.read("Set posts"))["position"] is None
+        assert await w.positions("Level the base", "Set posts") == [0, 1]
         assert await w.undo_last("Set posts") is True
         assert (await w.item("Set posts"))["parent_id"] == w.ids["Fence"]
-        assert (await w.read("Set posts"))["position"] == 3
+        assert await w.positions("Set posts", "Hang rails") == [0, 1]

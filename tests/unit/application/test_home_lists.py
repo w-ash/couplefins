@@ -37,6 +37,7 @@ from src.application.use_cases.home.record_lists import (
 from src.application.use_cases.home.review import Entry, review_spec, undo_cell
 from src.application.use_cases.home.table import (
     Column,
+    Group,
     ListParams,
     ListRead,
     ListSpec,
@@ -54,6 +55,7 @@ from src.domain.entities.home import (
     Place,
 )
 from src.domain.exceptions import ValidationError
+from src.domain.home_order import ProjectGroup, StepGroup
 from tests.fixtures.factories import ALICE, BOB, make_agent_change, make_item
 from tests.fixtures.mocks import make_home_uow
 
@@ -169,6 +171,11 @@ def _read(spec: ListSpec[Any], records: Sequence[Any], **params: str) -> ListRea
     return run_list(spec, records, ListParams(**params))
 
 
+def _top(read: ListRead) -> list[Group]:
+    """The groups that are in no other."""
+    return [g for g in read.groups if g.parent_key is None]
+
+
 def _labels(columns: Sequence[Column]) -> dict[str, str]:
     return {c.key: c.label for c in columns}
 
@@ -202,7 +209,8 @@ async def test_add_labels_are_add_and_type() -> None:
     assert adds("tasks", "project") == {"Add task"}
     assert adds("tasks", "who") == {"Add task", None}, "Nobody yet takes no Add"
     assert adds("tasks", "none") == {"Add task"}
-    assert adds("projects", "phase") == adds("projects", "priority") == {"Add project"}
+    assert adds("projects", "priority") == {"Add project"}
+    assert adds("projects", "phase") == {"Add project", None}, "none in a priority"
     assert adds("projects", "who") == {"Add project"}
     assert adds("decisions", "project") == adds("decisions", "who") == {"Add decision"}
     spec, records = specs["parties"]
@@ -218,7 +226,7 @@ async def test_add_labels_are_add_and_type() -> None:
 async def test_phase_groups_meta_is_dates_and_no_phase_only_with_rows() -> None:
     spec, records = (await _specs(await _sheet()))["projects"]
     read = _read(spec, records)
-    assert [(g.label, g.meta, g.count) for g in read.groups] == [
+    assert [(g.label, g.meta, g.count) for g in _top(read)] == [
         ("Move-in", f"Dec 7 {DASH} Jan 19", 1),
         ("Later", None, 0),
     ]
@@ -230,7 +238,7 @@ async def test_phase_groups_meta_is_dates_and_no_phase_only_with_rows() -> None:
         created_at=MADE,
     )
     spec, records = (await _specs(await _sheet((*ITEMS, loose))))["projects"]
-    assert [g.label for g in _read(spec, records).groups] == [
+    assert [g.label for g in _top(_read(spec, records))] == [
         "Move-in",
         "Later",
         "No phase",
@@ -265,7 +273,7 @@ async def test_a_finished_phase_shows_only_with_rows() -> None:
     def groups(kind: str, **params: str) -> list[tuple[str, int, str | None]]:
         spec, records = specs[kind]
         read = _read(spec, records, **params)
-        return [(g.label, g.count, g.add_label) for g in read.groups]
+        return [(g.label, g.count, g.add_label) for g in _top(read)]
 
     shown = [("Move-in", 1, "Add project"), ("Someday", 0, "Add project")]
     assert groups("projects") == shown
@@ -289,7 +297,8 @@ async def test_a_phase_with_a_project_still_to_do_shows_without_rows() -> None:
     held = _in_later("Pond", "on_hold")
     s = await _sheet((*ITEMS, _in_later("Shed", "done"), held))
     spec, records = (await _specs(s))["projects"]
-    assert [(g.label, g.count) for g in _read(spec, records, view="mine").groups] == [
+    mine = _top(_read(spec, records, view="mine"))
+    assert [(g.label, g.count) for g in mine] == [
         ("Move-in", 1),
         ("Later", 0),
     ]
@@ -1039,3 +1048,140 @@ async def test_owner_is_the_last_tasks_column_a_wide_pane_shows() -> None:
     for view in spec.views:
         hidden = [c.key for c in view.columns if c.hidden]
         assert hidden[-3:] == ["firm_due", "changed", "owner"], view.key
+
+
+# -- Order and drag ------------------------------------------------------------------
+
+
+def _project(title: str, **fields: Any) -> Item:
+    return make_item(
+        type="project",
+        title=title,
+        parent_id=None,
+        owner_person_id=ALICE.id,
+        created_at=MADE,
+        **fields,
+    )
+
+
+async def test_projects_nest_priorities_under_phases() -> None:
+    could = _project("Gutters", phase_id=MOVE_IN.id, priority="could")
+    loose = _project("Shed")
+    spec, records = (await _specs(await _sheet((*ITEMS, could, loose))))["projects"]
+    read = _read(spec, records)
+    assert [r.cells["title"].text for r in read.rows] == ["Roof", "Gutters", "Shed"]
+    assert [r.group_key for r in read.rows] == [
+        f"{MOVE_IN.id}/must",
+        f"{MOVE_IN.id}/could",
+        "none/none",
+    ]
+    nested = [g for g in read.groups if g.parent_key == str(MOVE_IN.id)]
+    assert [(g.label, g.count, g.reorder_group) for g in nested] == [
+        ("Must", 1, ProjectGroup(MOVE_IN.id, "must")),
+        ("Should", 0, ProjectGroup(MOVE_IN.id, "should")),
+        ("Could", 1, ProjectGroup(MOVE_IN.id, "could")),
+        ("Won't", 0, ProjectGroup(MOVE_IN.id, "wont")),
+        ("No priority", 0, ProjectGroup(MOVE_IN.id, None)),
+    ]
+    assert {c.key for c in read.columns if c.grouped} == {"phase", "priority"}
+    assert read.columns[0].width == 60
+
+
+async def test_a_phase_header_counts_its_projects() -> None:
+    done = make_item(title="Get quotes", parent_id=ROOF.id, status="done")
+    items = (*ITEMS, done, _project("Gutters", phase_id=MOVE_IN.id), _project("Shed"))
+    spec, records = (await _specs(await _sheet(items)))["projects"]
+    move_in, later, none = _top(_read(spec, records))
+    assert [g.count for g in (move_in, later, none)] == [2, 0, 1]
+    assert move_in.progress is not None
+    assert move_in.progress.words == "1/3"
+    assert (later.progress, move_in.reorder_group) == (None, None)
+    searched = _top(_read(spec, records, q="gutters"))
+    assert [(g.label, g.count) for g in searched] == [("Move-in", 1)]
+
+
+async def test_rows_drag_only_in_order_under_the_order_grouping() -> None:
+    specs = await _specs(await _sheet())
+
+    def drags(kind: str, **params: str) -> tuple[bool, set[bool]]:
+        read = _read(*specs[kind], **params)
+        return read.reorders, {r.can_drag for r in read.rows}
+
+    for kind in ("projects", "tasks", "decisions"):
+        assert drags(kind) == (True, {True}), kind
+        assert drags(kind, sort="due") == (True, {False}), kind
+        assert drags(kind, group="none") == (True, {False}), kind
+    assert drags("projects", group="priority") == (True, {False})
+    assert drags("tasks", view="soon") == (False, {False})
+    assert drags("decisions", view="all") == (False, {False})
+
+
+async def test_a_nested_or_settled_step_cannot_drag() -> None:
+    nested = make_item(title="Count the nails", parent_id=LATE.id, created_at=MADE)
+    done = make_item(title="Get quotes", parent_id=ROOF.id, status="done")
+    items = (*ITEMS, nested, done)
+    s = await _sheet(items)
+    under = [i for i in items if i.type != "project"]
+    read = run_list(task_spec(s, under, steps_of=ROOF), under, ListParams())
+    assert read.reorders
+    group = StepGroup(ROOF.id)
+    assert {
+        r.cells["title"].text: (r.can_drag, r.reorder_group) for r in read.rows
+    } == {
+        "Book a start date": (True, group),
+        "Count the nails": (False, None),
+        "Fix the drip": (True, group),
+        "Colour": (True, group),
+        "Contractor": (True, group),
+        "Get quotes": (False, None),
+    }
+    assert [(g.label, g.reorder_group) for g in read.groups] == [
+        ("Open", group),
+        ("Done", None),
+    ]
+
+
+async def test_a_project_row_names_the_group_a_dropped_step_joins() -> None:
+    shed = _project("Shed")
+    swept = make_item(title="Sweep it", parent_id=shed.id, status="done")
+    spec, records = (await _specs(await _sheet((*ITEMS, shed, swept))))["projects"]
+    read = _read(spec, records)
+    roof, empty = _row(read, "Roof"), _row(read, "Shed")
+    assert roof.child_reorder_group == StepGroup(ROOF.id)
+    assert empty.child_reorder_group == StepGroup(shed.id)
+    assert (roof.has_children, empty.has_children) == (True, False)
+
+
+async def test_grouped_another_way_says_grouped_by() -> None:
+    specs = await _specs(await _sheet())
+    projects, tasks = specs["projects"], specs["tasks"]
+    assert _read(*projects).sorted_words is None
+    assert _read(*projects, group="priority").sorted_words == "Grouped by Priority"
+    both = _read(*projects, group="priority", sort="due")
+    assert both.sorted_words == "Sorted by Due"
+    assert _read(*tasks, view="soon", group="who").sorted_words is None
+
+
+async def test_a_sorted_people_list_does_not_reorder() -> None:
+    read = _read(*(await _specs(await _sheet()))["parties"], sort="open_work")
+    assert (read.reorders, read.sorted_words) == (False, "Sorted by Open work")
+    assert not any(r.can_drag for r in read.rows)
+
+
+async def test_pickers_list_each_placement() -> None:
+    uow = _uow((*ITEMS, _project("Shed"), _project("Porch", status="done")))
+    placements = (await home_pickers(uow, ALICE.id)).placements
+    assert [p.label for p in placements if p.kind == "project"] == [
+        f"{phase} · {priority}"
+        for phase in ("Move-in", "Later", "No phase")
+        for priority in ("Must", "Should", "Could", "Won't", "No priority")
+    ]
+    assert placements[0].group == ProjectGroup(MOVE_IN.id, "must")
+    roof, shed = [p for p in placements if p.kind == "step"]
+    assert (roof.label, roof.detail, roof.group) == (
+        "Roof",
+        "Move-in",
+        StepGroup(ROOF.id),
+    )
+    assert (shed.label, shed.detail) == ("Shed", "No phase")
+    assert len({p.value for p in placements}) == len(placements)

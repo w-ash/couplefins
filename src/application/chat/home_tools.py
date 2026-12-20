@@ -175,7 +175,7 @@ async def handle_search_items(
     open_only = tool_input.get("open_only", True) is not False
     rows = [
         item_summary(read, i, ctx.persons)
-        for i in read.items.values()
+        for i, _ in read.outline
         if (not open_only or not i.is_resolved)
         and (wanted_type is None or i.type == wanted_type)
         and (wanted_state is None or read.views[i.id].state == wanted_state)
@@ -263,7 +263,7 @@ async def handle_update_item(
     write = _write_ctx(ctx.current_user, why)
 
     async def commit() -> dict[str, object]:
-        done = await execute_use_case(update_item, write, item.id, changes)
+        done, _ = await execute_use_case(update_item, write, item.id, changes)
         return {"ref": format_ref(done.ref)}
 
     summary = ", ".join(f"{k} to {wrap_for_model(v)}" for k, v in shown.items())

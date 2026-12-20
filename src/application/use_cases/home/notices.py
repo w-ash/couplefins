@@ -338,34 +338,21 @@ async def _tick(uow: UnitOfWorkProtocol, person_id: UUID, item: Item) -> TickRep
 
 
 async def _untick(uow: UnitOfWorkProtocol, person_id: UUID, item: Item) -> TickReply:
-    saved, _ = await _undo_own_done(uow, _ctx(person_id, UNTICKED), item)
-    return TickReply(format_ref(saved.ref), saved.status)
-
-
-async def _undo_own_done(
-    uow: UnitOfWorkProtocol, ctx: WriteContext, item: Item
-) -> tuple[Item, bool]:
-    """Reopen an item that is still done, to the status it had before the writer's own
-    Done on the same channel (else before its newest Done); change nothing when it is
-    not done. The writer's own Done, when found, is recorded as reversed. Return the
-    item and whether it reopened."""
+    """Reopen an item that is still done, to the status it had before the person's own
+    tick (else before its newest Done); change nothing when it is not done. The
+    person's own tick, when found, is recorded as reversed."""
     if item.status != "done":
-        return item, False
+        return TickReply(format_ref(item.ref), item.status)
     dones = [
         c
         for c in await uow.changes.list_for_records([item.id])
         if c.field == "status" and c.new_value == "done" and c.state == "applied"
     ]
     own_done = next(
-        (
-            c
-            for c in dones
-            if c.channel == ctx.actor.channel and c.person_id == ctx.actor.person_id
-        ),
-        None,
+        (c for c in dones if c.channel == "notice" and c.person_id == person_id), None
     )
     before = own_done or next(iter(dones), None)
-    recorder = ChangeRecorder.start(ctx)
+    recorder = ChangeRecorder.start(_ctx(person_id, UNTICKED))
     saved = await apply_item_changes(
         uow,
         recorder,
@@ -377,18 +364,7 @@ async def _undo_own_done(
     await recorder.save(uow)
     if own_done is not None:
         await uow.changes.save(evolve(own_done, state="undone"))
-    return saved, True
-
-
-async def undo_done(
-    uow: UnitOfWorkProtocol, ctx: WriteContext, item_id: UUID
-) -> tuple[Item, bool]:
-    """Undo a person's own Done from the Home page, as an untick undoes a tick: the
-    item, and whether it reopened."""
-    item = await require_item_for_update(uow, item_id)
-    undone = await _undo_own_done(uow, ctx, item)
-    await uow.commit()
-    return undone
+    return TickReply(format_ref(saved.ref), saved.status)
 
 
 async def capture(

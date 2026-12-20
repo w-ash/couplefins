@@ -1,6 +1,6 @@
 """Repositories of the home records. None has a delete (rule 7)."""
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID
@@ -27,8 +27,10 @@ class ItemRepositoryProtocol(Protocol):
     # ``count`` new refs, in ascending order, from one statement.
     async def next_refs(self, count: int) -> list[int]: ...
     async def save(self, entity: Item) -> Item: ...
+    # Set these items' positions and no other field.
+    async def set_positions(self, positions: Mapping[UUID, int]) -> None: ...
     # Take the one transaction-scoped advisory lock that every write changing the
-    # graph (a blocker, a parent, a type) takes before its loop check.
+    # graph (a blocker, a parent, a type) or the order takes before it reads them.
     async def lock_graph(self) -> None: ...
     # Lock the item's row for the rest of the transaction and return it.
     async def get_for_update(self, id: UUID) -> Item | None: ...

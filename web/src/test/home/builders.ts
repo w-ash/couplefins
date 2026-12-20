@@ -714,6 +714,7 @@ function group(
     folded: false,
     add_label: null,
     add_defaults: {},
+    reorder_group: null,
     ...more,
   };
 }
@@ -1155,7 +1156,7 @@ function tasksRead(options: ListOptions): ListResponse {
         ),
       ],
     },
-    is_order: sort === "order",
+    reorders: view.sort === "order" && view.group === "project",
     sorted_words:
       sort !== view.sort
         ? `Sorted by ${TASK_SORTS.find((s) => s.key === sort)?.label ?? sort}`
@@ -1465,7 +1466,7 @@ function projectsRead(options: ListOptions): ListResponse {
         ),
       ],
     },
-    is_order: sort === "order",
+    reorders: true,
     sorted_words: null,
     empty: { title: "No open projects" },
   };
@@ -1736,7 +1737,7 @@ function simpleRead(
       group_bys: parts.group_bys,
       filters: [],
     },
-    is_order: false,
+    reorders: false,
     sorted_words: null,
     empty: { title: parts.empty },
   };

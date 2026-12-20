@@ -6,7 +6,7 @@
  */
 
 /**
- * ``undone`` False: something the agent set changed since, so nothing was written.
+ * ``undone`` False: something the write set changed since, so nothing was written.
  */
 export interface UndoResponse {
   undone: boolean;

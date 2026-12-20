@@ -388,15 +388,14 @@ class TestOrder:
         created_at=datetime.now(UTC),
     )
 
-    def test_a_project_takes_a_phase_and_priority(self) -> None:
-        assert (
-            evolve(self.project, phase_id=uuid4(), priority="must").priority == "must"
-        )
+    def test_a_project_takes_a_phase_a_priority_and_a_position(self) -> None:
+        project = evolve(self.project, phase_id=uuid4(), priority="must", position=1)
+        assert (project.priority, project.position) == ("must", 1)
 
     @pytest.mark.parametrize(
         ("changes", "message"),
         [
-            ({"position": 1}, "Only an item under another has a position"),
+            ({"position": -1}, "0 to"),
             (
                 {"type": "task", "parent_id": uuid4(), "priority": "could"},
                 "Only a project has a phase",
@@ -405,7 +404,6 @@ class TestOrder:
                 {"type": "task", "parent_id": uuid4(), "phase_id": uuid4()},
                 "Only a project has a phase",
             ),
-            ({"type": "task", "parent_id": uuid4(), "position": -1}, "0 to"),
         ],
     )
     def test_a_field_that_does_not_fit_is_refused(

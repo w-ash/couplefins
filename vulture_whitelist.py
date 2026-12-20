@@ -198,8 +198,11 @@ if TYPE_CHECKING:
         read.source_required
     for read in (Action, ActionOut):
         read.target_id
+        read.defaults
         read.expect_status
     for read in (Row, RowOut):
+        read.can_drag
+        read.child_reorder_group
         read.has_children
     for read in (Column, ColumnOut):
         read.sortable
@@ -210,10 +213,10 @@ if TYPE_CHECKING:
         read.add_defaults
     for read in (ListRead, ListResponse):
         read.next_cursor
-        read.is_order
         read.sorted_words
     for read in (Pickers, PickersResponse):
         read.priorities
+        read.placements
     for read in (OptionLine, OptionOut):
         read.work_words
     for form in (ItemFormOut, PartyFormOut, PlaceFormOut):

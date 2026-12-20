@@ -163,7 +163,8 @@ class Item:
     fallback_option_id: UUID | None = None
     replaces_id: UUID | None = None
     merged_into_id: UUID | None = None
-    # A project's phase and its priority within it; a step's place among its siblings.
+    # A project's phase and its priority within it; an item's place in its group
+    # (``home_order``).
     phase_id: UUID | None = None
     priority: Priority | None = None
     position: int | None = None
@@ -272,14 +273,12 @@ def check_parent(
 
 
 def check_order(item: Item) -> None:
-    """Raise ValueError unless only a project has a phase and a priority, and only an
-    item under another has a position, never negative."""
+    """Raise ValueError unless only a project has a phase and a priority, and the
+    position is in range."""
     if item.type != "project" and (
         item.phase_id is not None or item.priority is not None
     ):
         raise ValueError("Only a project has a phase and a priority")
-    if item.parent_id is None and item.position is not None:
-        raise ValueError("Only an item under another has a position")
     if item.position is not None and not 0 <= item.position <= POSITION_MAX:
         raise ValueError(f"A position is 0 to {POSITION_MAX}")
 

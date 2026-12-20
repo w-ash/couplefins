@@ -13,7 +13,6 @@ from src.application.use_cases.home.pages import (
     ListKind,
     home_counts,
     home_list,
-    home_outline,
     home_pickers,
     needs_you,
 )
@@ -28,7 +27,6 @@ from src.interface.api.schemas.home_reads import (
     ListQuery,
     ListResponse,
     NeedsYouResponse,
-    OutlineResponse,
     PageCountOut,
     PickersResponse,
     RecordResponse,
@@ -59,12 +57,6 @@ class _RecordKinds(_Words):
 
 register_url_convertor("list_kind", _ListKinds())
 register_url_convertor("record_kind", _RecordKinds())
-
-
-@router.get("/home/outline", response_model_exclude_defaults=True)
-async def get_home_outline(user: CurrentUser) -> OutlineResponse:
-    """The open projects by phase, then priority."""
-    return OutlineResponse.model_validate(await execute_use_case(home_outline, user.id))
 
 
 @router.get("/home/needs-you", response_model_exclude_defaults=True)

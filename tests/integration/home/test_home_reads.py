@@ -108,7 +108,7 @@ async def house(home: HomeApi) -> House:
 
 async def test_tasks_read_in_rows_and_cells_worded_on_the_server(house: House) -> None:
     read = await house.home.get("/tasks")
-    assert (read["view"], read["sort"], read["group"], read["is_order"]) == (
+    assert (read["view"], read["sort"], read["group"], read["reorders"]) == (
         "open",
         "order",
         "project",
@@ -201,7 +201,7 @@ async def test_a_projects_steps_come_in_position_order(house: House) -> None:
         LONG,
         "Colour",
     ]
-    assert [r.get("position") for r in read["rows"]] == [0, 1, 2, None]
+    assert [r.get("position") for r in read["rows"]] == [0, 1, 2, 3]
 
 
 async def test_a_partys_and_a_places_work(house: House) -> None:
@@ -225,6 +225,11 @@ async def test_projects_group_by_phase_with_empty_groups(house: House) -> None:
     read = await house.home.get("/projects")
     assert [(g["label"], g["count"], g["is_now"]) for g in read["groups"]] == [
         ("Move-in", 1, True),
+        ("Must", 1, False),
+        ("Should", 0, False),
+        ("Could", 0, False),
+        ("Won't", 0, False),
+        ("No priority", 0, False),
     ]
     row = _rows(read)["Roof"]
     assert _cell(row, "priority")["text"] == "Must"
@@ -337,25 +342,32 @@ async def test_a_column_is_sortable_exactly_when_its_key_is_a_sort(
     assert sortable == _SORTABLE[kind]
 
 
-# -- The outline, records, and the pages' reads ------------------------------------
+# -- Records, and the pages' reads -------------------------------------------------
 
 
-async def test_the_outline_nests_priorities_under_phases(house: House) -> None:
-    read = await house.home.get("/outline")
+async def test_projects_nest_priorities_under_phases_to_drag_between(
+    house: House,
+) -> None:
+    read = await house.home.get("/projects")
+    phase_id = house.ids["Move-in"]
     groups = {(g["key"], g["parent_key"]): g for g in read["groups"]}
-    phase = groups[house.ids["Move-in"], None]
-    assert (phase["label"], phase["count"], phase["is_now"]) == ("Move-in", 1, True)
-    must = groups[f"{house.ids['Move-in']}/must", house.ids["Move-in"]]
-    assert (must["label"], must["count"]) == ("Must", 1)
-    assert must["add_defaults"] == {
-        "priority": "must",
-        "phase_id": house.ids["Move-in"],
-    }
-    assert groups[f"{house.ids['Move-in']}/wont", house.ids["Move-in"]]["count"] == 0
+    phase = groups[phase_id, None]
+    assert (phase["add_label"], phase["add_defaults"], phase["reorder_group"]) == (
+        "Add project",
+        {"phase_id": phase_id},
+        None,
+    )
+    must = groups[f"{phase_id}/must", phase_id]
+    group = {"kind": "project", "phase_id": phase_id, "priority": "must"}
+    assert (must["add_label"], must["reorder_group"]) == (None, group)
     [row] = read["rows"]
-    assert row["group_key"] == f"{house.ids['Move-in']}/must"
+    assert row["group_key"] == f"{phase_id}/must"
+    assert (row["can_drag"], row["reorder_group"]) == (True, group)
+    assert row["child_reorder_group"] == {
+        "kind": "step",
+        "parent_id": house.ids["Roof"],
+    }
     assert row["has_children"] is True
-    assert {"next", "health", "title"} <= row["cells"].keys()
 
 
 async def test_a_tasks_record(house: House) -> None:
@@ -597,7 +609,6 @@ async def test_each_read_sends_every_field_its_schema_requires(house: House) -> 
         ("/places", "ListResponse"),
         ("/captures", "ListResponse"),
         ("/review", "ListResponse"),
-        ("/outline", "OutlineResponse"),
         ("/needs-you", "NeedsYouResponse"),
         ("/pickers", "PickersResponse"),
         (f"/tasks/{house.ids['Fix the drip']}", "RecordResponse"),
@@ -618,12 +629,12 @@ async def test_a_records_form_names_its_kind(house: House) -> None:
         assert (await house.home.get(path))["form"]["form_kind"] == kind
 
 
-async def test_outline_rows_come_in_group_order(house: House) -> None:
+async def test_project_rows_come_in_group_order(house: House) -> None:
     home = house.home
     phase = house.ids["Move-in"]
     await home.create("project", "Shed", priority="could", phase_id=phase)
     await home.create("project", "Gate", priority="should", phase_id=phase)
-    read = await home.get("/outline")
+    read = await home.get("/projects")
     order = [g["key"] for g in read["groups"]]
     keys = [r["group_key"] for r in read["rows"]]
     assert keys == sorted(keys, key=order.index)
@@ -692,12 +703,12 @@ async def test_review_pages_show_each_write_of_one_instant_once() -> None:
     async with mcp_app() as client:
         w = await _world(client)
         await w.add("Barn", "project", owner=w.bob)
-        await w.add("Paint the barn", "task", "Barn")
         await w.call(
             "apply_batch",
             changes=[
-                {"kind": "update_item", "item": w.refs[title], "position": n}
-                for n, title in enumerate(("Set posts", "Paint the barn", "Hang rails"))
+                {"kind": "update_item", "item": w.refs["Hang rails"], "position": 0},
+                {"kind": "update_item", "item": w.refs["Barn"], "priority": "must"},
+                {"kind": "update_item", "item": w.refs["Set posts"], "position": 0},
             ],
             **SAID,
         )
@@ -733,7 +744,7 @@ async def test_a_phases_progress_leaves_out_work_behind_a_pending_choice(
 ) -> None:
     await house.home.create("task", "Buy white paint", house.ids["White"])
     await _patch(house.home, house.ids[LONG], status="done")
-    read = await house.home.get("/outline")
+    read = await house.home.get("/projects")
     phase = next(g for g in read["groups"] if g["key"] == house.ids["Move-in"])
     assert (phase["progress"]["done"], phase["progress"]["total"]) == (1, 3)
 
@@ -884,7 +895,7 @@ async def test_projects_list_keys_who_and_due_and_three_views(house: House) -> N
     assert _cell(row, "who")["text"] == "Alice"
     assert _cell(row, "due")["value"] == str(target)
     assert "detail" not in _cell(row, "title")
-    assert [c["key"] for c in read["columns"] if c["grouped"]] == ["phase"]
+    assert [c["key"] for c in read["columns"] if c["grouped"]] == ["priority", "phase"]
     by_due = await home.get("/projects", sort="due", filter=[f"who:{home.alice_id}"])
     assert by_due["sorted_words"] == "Sorted by Due"
     assert list(_rows(by_due)) == ["Roof"]
@@ -893,15 +904,14 @@ async def test_projects_list_keys_who_and_due_and_three_views(house: House) -> N
 async def _run_of_ten(client: Any) -> Any:
     """Alice's world, with ten of her tasks moved by one agent batch: one run."""
     w = await _world(client)
-    steps = ["Set posts", "Hang rails", "Level the base"]
-    for n in range(7):
-        await w.add(f"Step {n}", "task", "Gate")
-        steps.append(f"Step {n}")
+    steps = [f"Step {n}" for n in range(10)]
+    for step in steps:
+        await w.add(step, "task", "Gate")
     out = await w.call(
         "apply_batch",
         changes=[
-            {"kind": "update_item", "item": w.refs[step], "position": n}
-            for n, step in enumerate(steps)
+            {"kind": "update_item", "item": w.refs[step], "position": 0}
+            for step in reversed(steps)
         ],
         **SAID,
     )

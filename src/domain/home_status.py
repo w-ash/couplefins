@@ -51,6 +51,7 @@ from src.domain.entities.home import (
     outline,
     survivor,
 )
+from src.domain.home_order import by_position
 from src.domain.months import add_months
 
 type ItemState = Literal[
@@ -114,7 +115,7 @@ def _positions(
 
 
 def _children_of(home: Home) -> dict[UUID | None, list[Item]]:
-    return by_parent(home.items.values())
+    return by_parent(by_position(home.items.values()))
 
 
 def _blockers_on(home: Home) -> dict[UUID, list[int]]:
@@ -135,8 +136,8 @@ def _index[T](build: Callable[[Home], T]) -> T:
 @define(frozen=True, slots=True)
 class Home:
     """What the computations read: items by id, active blockers, dates, last change times,
-    and each party's name. The items under each parent and the blockers by item are
-    indexed once, when the home is built."""
+    and each party's name. The items under each parent, by position, and the blockers by
+    item are indexed once, when the home is built."""
 
     items: Mapping[UUID, Item]
     blockers: tuple[Blocker, ...]

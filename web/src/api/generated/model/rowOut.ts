@@ -7,6 +7,7 @@
 import type { ActionOut } from './actionOut.ts';
 import type { FlagOut } from './flagOut.ts';
 import type { LinkOut } from './linkOut.ts';
+import type { OrderGroupBody } from './orderGroupBody.ts';
 import type { RowOutCells } from './rowOutCells.ts';
 import type { RowType } from './rowType.ts';
 
@@ -14,6 +15,9 @@ import type { RowType } from './rowType.ts';
  * One record in a table; ``cells`` by column key; ``group_key`` names its leaf
  * group; ``meta`` is the phone's second line; ``toggle`` is the write that toggles
  * its done state, either way (done, or back to open), when the reader may.
+ * ``can_drag`` is whether the row can be ordered as the list reads now,
+ * ``reorder_group`` the group it is in, and ``child_reorder_group`` the group a step
+ * dropped on it joins.
  */
 export interface RowOut {
   id: string;
@@ -28,6 +32,9 @@ export interface RowOut {
   flags?: FlagOut[];
   cells?: RowOutCells;
   position?: number | null;
+  can_drag?: boolean;
+  reorder_group?: OrderGroupBody | null;
+  child_reorder_group?: OrderGroupBody | null;
   has_children?: boolean;
   meta?: string | null;
 }

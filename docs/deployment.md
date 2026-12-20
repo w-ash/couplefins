@@ -310,6 +310,10 @@ wrote, takes its line out of the notes, and deletes those changes. An item whose
 was cleared since keeps the line in its notes, and an item with a firm due and no value
 gets an empty one, so v1.20.2 reads every item with nothing set by hand.
 
+v1.20.2.2 cannot read a project once 0036 (v1.20.3) has run, so Home fails on the old
+machine until the new one takes over. To roll back, downgrade to 0035 from a v1.20.3
+checkout first, then redeploy v1.20.2.2. The downgrade loses the projects' order.
+
 ## Configuration reference
 
 Non-secret values live in `fly.toml`'s `[env]` and are versioned with the code:

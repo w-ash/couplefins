@@ -28,12 +28,16 @@ import { RecordPanel } from "./RecordPanel";
 import { linkOf, recordKey } from "./record";
 import { RecordWriteProvider } from "./useRecordWrite";
 
+/** What a status write answers: the item, and the change its Undo names. */
+const saved = () => HttpResponse.json({ id: IDS.task, change_id: "change-1" });
+const UNDO = "/api/v1/home/changes/change-1/undo";
+
 /** The writes the panel sent, as method and path. */
 let sent: string[] = [];
 
 /**
  * Serves `read()` as the record read, which a test changes as the server would, and
- * answers each write with `write`, or an id. A write is answered once `hold` settles.
+ * answers each write with `write`, or as saved. A write is answered once `hold` settles.
  */
 function setup(
   read: () => RecordResponse,
@@ -57,9 +61,7 @@ function setup(
       await hold;
       if (write) return write();
       onWrite?.(path);
-      if (path.endsWith("/undo-done"))
-        return HttpResponse.json({ status: "open", reopened: true });
-      return HttpResponse.json("id");
+      return path === UNDO ? HttpResponse.json({ undone: true }) : saved();
     }),
   );
   const client = new QueryClient({
@@ -138,7 +140,7 @@ describe("RecordBody", () => {
     let done = false;
     setup(() => taskAs(done), {
       onWrite: (path) => {
-        done = !path.endsWith("/undo-done");
+        done = path !== UNDO;
       },
     });
     const title = taskRecord().title;
@@ -169,7 +171,7 @@ describe("RecordBody", () => {
     expect(within(panel).queryByText("Ready")).toBeNull();
     expect(sent).toEqual([
       `PATCH /api/v1/home/items/${IDS.task}`,
-      `POST /api/v1/home/items/${IDS.task}/undo-done`,
+      `POST ${UNDO}`,
     ]);
   });
 
@@ -268,8 +270,12 @@ describe("RecordBody", () => {
     server.use(
       http.patch("/api/v1/home/items/:id", async ({ request }) => {
         bodies.push(await request.json());
-        done = !done;
-        return HttpResponse.json("id");
+        done = false;
+        return saved();
+      }),
+      http.post(UNDO, () => {
+        done = true;
+        return HttpResponse.json({ undone: true });
       }),
     );
     const title = taskRecord().title;
@@ -286,7 +292,6 @@ describe("RecordBody", () => {
     await waitFor(() => expect(toast()).toHaveTextContent(`${title}: undone`));
     expect(bodies).toMatchObject([
       { changes: { status: "open" }, expect: { status: "done" } },
-      { changes: { status: "done" }, expect: { status: "open" } },
     ]);
     expect(
       await screen.findByRole("button", { name: `Reopen: ${title}` }),
@@ -325,7 +330,7 @@ describe("RecordBody", () => {
     server.use(
       http.patch("/api/v1/home/items/:id", async ({ request }) => {
         bodies.push(await request.json());
-        return HttpResponse.json("id");
+        return saved();
       }),
     );
     fireEvent.click(

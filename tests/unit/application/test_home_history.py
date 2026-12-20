@@ -235,6 +235,11 @@ def test_an_entry_no_page_shows_is_left_out() -> None:
     assert word_history(WORDS, [_change("former_ids", None, "A-1")]).entries == ()
 
 
+def test_a_place_with_the_same_number_in_a_new_group_is_not_said() -> None:
+    said = _said(_change("priority", "must", "could"), _change("position", "0", "0"))
+    assert said == _said(_change("priority", "must", "could"))
+
+
 def test_an_agent_reads_as_its_persons_and_its_token_shows_once() -> None:
     history = word_history(
         WORDS,
@@ -274,6 +279,7 @@ def test_a_reason_the_app_filled_in_is_left_out() -> None:
         "Undid a Done on the Work page",
         "Undid a Done on the Home page",
         "Marked done on the Home page",
+        "Reordered on the Home page",
         "Ended the blocker",
         "Ended the link",
         "Ticked on the daily notice",

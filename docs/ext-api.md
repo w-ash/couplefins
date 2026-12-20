@@ -241,6 +241,7 @@ Replies are one JSON object in the result's text:
 - `search_items`: `{"count", "items": [{"ref", "type", "title", "status", "state",
   "flags", "parent", "owner", "target", "firm_due", "former_ids", "phase", "priority",
   "position", "url"}], "truncated"}`; at most 60 items, `truncated` true when there are more.
+  The items come in the Home pages' order (Order, below).
   `phase` is the project's phase by name, or null.
 - `get_item`: the search item's keys (`url` among them), with `notes`, `health`, `decide_by`, `dates`
   (`{kind: {value, source}}`), `blocked_by`, `under`, `places`, and `history` (the 20
@@ -381,12 +382,39 @@ Phases and order (v1.19.0). A phase is a stage of the household's work: a name, 
 `position` (its place in the order, 0 or more), and an optional `starts_on` and
 `ends_on` (an end before the start is refused). A project names
 its phase (`phase_id`) and its `priority` within it: `must`, `should`, `could`, or
-`wont`. An item under another has a `position`, its place among the items under the same
-parent (0 or more; ties are allowed). Only a project has a phase and a priority, and only
-an item under another has a position; any other is refused (`Only a project has a phase
-and a priority`). Each applies at once through `update_item`. A project's own
-`position` (its place within its phase and priority), and a `position` that inserts
-into the order rather than ties, come in v1.20.3, not v1.20.0.
+`wont`. Only a project has a phase and a priority; any other item is refused (`Only a
+project has a phase and a priority`). Each applies at once through `update_item`.
+
+Order (v1.20.3). Every item has a `position`, its place in its group, from 0. A project's
+group is its phase and priority (no phase and no priority are groups too); any other
+item's group is its parent. In each group the positions run 0, 1, 2, … with no gap and no
+tie; the server keeps them so on every write. A group holds every item in it, done,
+dropped, and merged ones too, which a Home page or a search of open items leaves out: the
+positions a list shows can skip numbers, and an item's number can be higher than its place
+on the page.
+
+- `position` in `update_item`, `add_item`'s `fields`, and `apply_batch`'s `update_item`
+  is an insert: the item takes that place and the items from there on move down one. A
+  position past the end, or null, puts it last; neither is refused. A position is 0 to
+  2147483647.
+- A write that changes an item's group (a project's `phase_id` or `priority`; a parent or
+  type with `move_item`) puts it last in the new group, unless the same `update_item`
+  gives `position`. `update_item` then answers `position` among its `fields`, though the
+  call did not name it. `move_item`'s `cleared` never lists `position`.
+- `apply_batch` runs its changes in order: a group takes the order sent when its items
+  come with positions 0, 1, 2, ….
+- Only the item that moved gets a `position` change in the log; in a new group it gets one
+  even when the number is the same. The items that shifted get a new number and no change.
+  Read an item's place from `position`, never by replaying `changes`.
+- `search_items` lists items in the Home pages' order: phase (in phase order, no phase
+  last), then priority (`must`, `should`, `could`, `wont`, none last), then position, each
+  project followed by the items under it by position. `get_item`'s `under` is in position
+  order. The export stays sorted by ref.
+- Undo puts the item back at its old place in its old group. A `position` changed since
+  does not stop an undo, since an item's number shifts when another item in its group
+  moves. An undo of a place alone puts the item at that number in the group it is in now.
+
+The tools for phases and order:
 
 - `set_phase` adds a phase with `name` and `position` (and `starts_on`,
   `ends_on`), or changes the one `phase` names, by id or name as parties and places are
@@ -396,9 +424,8 @@ into the order rather than ties, come in v1.20.3, not v1.20.0.
   `id` null on a dry run that adds one.
 - `move_item` gives an item a new `type` and `parent` (a ref; none for a project),
   as the Home pages' move does; the ref and the status stay. What no longer fits is
-  cleared, each as a recorded change: an owner off anything but a project or decision, a
-  position off an item that leaves its parent or becomes a project, and a phase and
-  priority off anything but a project. It applies at once, whoever owns the item or the
+  cleared, each as a recorded change: an owner off anything but a project or decision, and
+  a phase and priority off anything but a project. It applies at once, whoever owns the item or the
   new parent. A step made a project or decision keeps its owner, else the token's person
   owns it. A done item never becomes a decision or option. Reply: `{"dry_run",
   "outcome", "ref", "type", "status", "parent", "was": {"type", "parent"}, "cleared":
@@ -418,10 +445,10 @@ into the order rather than ties, come in v1.20.3, not v1.20.0.
   or `would apply` on a dry run) and the reply of its tool: `added` and `phase`; `ref`
   and `fields` (`[{field, old, new}]`, `new` null on a dry run for a phase the same dry
   run adds); `ref`, `type`, `status`, `parent`, `was`, and `cleared`; or `ref` and
-  `into`. A position is 0 to 2147483647.
+  `into`.
 - Undo: each item's part of a batch, and each move, undoes on its owner's review page
-  like any agent write; a move undoes by moving back, with what it cleared, and keeps a
-  position set since. A merge undoes from the merged item's entry (an undo of the kept
+  like any agent write; a move undoes by moving back, to the place it had, with what it
+  cleared. A merge undoes from the merged item's entry (an undo of the kept
   item's write leaves the merged IDs with it): the merged item goes back to the status
   it had, merged into nothing, and the former IDs the merge moved go back to it; the
   undo is refused when one of them moved again (the kept item merged on since). A
@@ -553,6 +580,23 @@ endpoint:
   checks the list for an exact set adds the one.
 - A party can leave the export's `parties`: once merged, only `changes` names its id. The
   items and parties that named it name the kept party.
+
+Before and after v1.20.3, for the authors of the sync job and the agents on this
+endpoint:
+
+- Before: only an item under another had a position, and a project's was refused (`Only an
+  item under another has a position`). A step's position was stored as given, ties were
+  allowed, and null cleared it. `search_items` and `under` came by ref. A move cleared the
+  position, and its undo kept a position set since.
+- After: as "Order" above. No route, scope, tool, input, reply key, or annotation changed.
+- Every item has a position now, whatever its type or status: projects with no phase or no
+  priority, options, and proposed, on-hold, done, dropped, decided, final, and merged items
+  too. A merged item keeps its place in its group. The export's `position` stays an
+  integer or null in the schema; no write leaves a null.
+- The migration numbered every group in the order the Home pages showed (projects:
+  underway first, then forecast, then title; items under another: their stored position,
+  then when they were added). It recorded no change, so `GET /home/version` did not move:
+  fetch the export once after the deploy.
 
 Status moves are one table for people and agents (`STATUS_MOVES` in
 `src/domain/home_tiers.py`). A plain write moves an item among `proposed`, `open`,

@@ -18,11 +18,10 @@ from src.application.use_cases.home.first_view import (
     holds_words,
     needs,
     progress_of,
-    project_key,
     unchecked_imports,
 )
 from src.application.use_cases.home.notices import compose_notices
-from src.application.use_cases.home.reads import HomeRead, read_home
+from src.application.use_cases.home.reads import read_home
 from src.domain.entities.home import (
     Blocker,
     Change,
@@ -274,56 +273,14 @@ async def test_to_decide_holds_only_what_the_reader_can_decide_now() -> None:
     assert [line.item.title for line in bob.to_decide] == ["Bob alone"]
 
 
-def _projects_in_order(read: HomeRead) -> list[str]:
-    projects = [i for i in read.items.values() if i.type == "project"]
-    return [p.title for p in sorted(projects, key=project_key(read))]
-
-
-async def test_projects_sit_underway_first_and_count_their_tasks_done() -> None:
+async def test_projects_count_their_tasks_done() -> None:
     quiet = make_item(
         id=uuid4(), type="project", title="A quiet project", parent_id=None,
         owner_person_id=BOB.id, created_at=MADE,
     )  # fmt: skip
-    new = evolve(quiet, id=uuid4(), title="A new project")
     done = _task("Hang the cabinets", status="done")
-    read = await read_home(_uow([PROJECT, quiet, new, TASK, done]), NOW)
-    assert _projects_in_order(read) == ["Kitchen", "A new project", "A quiet project"]
+    read = await read_home(_uow([PROJECT, quiet, TASK, done]), NOW)
     assert [progress_of(read, p) for p in (PROJECT, quiet)] == [(1, 2), (0, 0)]
-
-
-async def test_phase_then_priority_order_the_projects_before_underway() -> None:
-    soon = Phase(id=uuid4(), name="Soon", position=0)
-    later = Phase(id=uuid4(), name="Later", position=1)
-
-    def _project(title: str, **kw: object) -> Item:
-        return make_item(
-            id=uuid4(), type="project", title=title, parent_id=None,
-            owner_person_id=BOB.id, created_at=MADE, **kw,
-        )  # fmt: skip
-
-    items = [
-        PROJECT,
-        TASK,
-        _project("No phase"),
-        _project("Later must", phase_id=later.id, priority="must"),
-        _project("Soon, no priority", phase_id=soon.id),
-        _project("Soon wont", phase_id=soon.id, priority="wont"),
-        _project("Soon could", phase_id=soon.id, priority="could"),
-        _project("Soon must", phase_id=soon.id, priority="must"),
-        _project("Soon should", phase_id=soon.id, priority="should"),
-    ]
-    read = await read_home(_uow(items, phases=[soon, later]), NOW)
-    assert _projects_in_order(read) == [
-        "Soon must",
-        "Soon should",
-        "Soon could",
-        "Soon wont",
-        "Soon, no priority",
-        "Later must",
-        # No phase: underway first, then by title.
-        "Kitchen",
-        "No phase",
-    ]
 
 
 # --- The needs rule ---------------------------------------------------------

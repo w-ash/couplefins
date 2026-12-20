@@ -83,7 +83,8 @@ async def test_writes_to_links_dates_places_and_parties_are_logged(
     logged = [
         (c["field"], c["old_value"], c["new_value"])
         for c in changes
-        if c["field"] not in {"ref", "type", "title", "status", "parent_id", "notes"}
+        if c["field"]
+        not in {"ref", "type", "title", "status", "parent_id", "notes", "position"}
     ]
     assert logged == [
         ("blocked_by", None, blocker_ref),

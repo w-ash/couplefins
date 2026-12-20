@@ -1,7 +1,7 @@
-"""Schemas for the Home reads each page makes: lists, the outline, records, Needs you,
+"""Schemas for the Home reads each page makes: lists, records, Needs you,
 counts, pickers, and the summary.
 
-In a list, the outline, and Needs you, a row, cell, picker, write, or action leaves
+In a list and in Needs you, a row, cell, picker, write, or action leaves
 out each field that holds its default (null, false, 0, or empty), so a phone
 downloads only what a cell says; a field left out reads as its default. A cell's
 ``title`` comes only where it differs from its ``text``.
@@ -53,6 +53,7 @@ from src.domain.entities.home import (
 from src.interface.api.schemas.home import (
     ItemDateResponse,
     ItemValues,
+    OrderGroupBody,
     PartyResponse,
     PlaceResponse,
 )
@@ -148,7 +149,10 @@ class FlagOut(Response):
 class RowOut(Response):
     """One record in a table; ``cells`` by column key; ``group_key`` names its leaf
     group; ``meta`` is the phone's second line; ``toggle`` is the write that toggles
-    its done state, either way (done, or back to open), when the reader may."""
+    its done state, either way (done, or back to open), when the reader may.
+    ``can_drag`` is whether the row can be ordered as the list reads now,
+    ``reorder_group`` the group it is in, and ``child_reorder_group`` the group a step
+    dropped on it joins."""
 
     id: UUID
     ref: str | None = None
@@ -162,6 +166,9 @@ class RowOut(Response):
     flags: list[FlagOut] = Field(default_factory=list[FlagOut])
     cells: dict[str, CellOut] = Field(default_factory=dict[str, CellOut])
     position: int | None = None
+    can_drag: bool = False
+    reorder_group: OrderGroupBody | None = None
+    child_reorder_group: OrderGroupBody | None = None
     has_children: bool = False
     meta: str | None = None
 
@@ -185,7 +192,8 @@ class ColumnOut(Response):
 class GroupOut(Response):
     """A group of rows: ``count`` covers the whole filtered set (a page of the Agent
     changes, there); ``parent_key`` nests it under another; an Add row shows with
-    ``add_label`` and starts from ``add_defaults``."""
+    ``add_label`` and starts from ``add_defaults``; ``reorder_group`` is the group a row
+    dropped on it joins."""
 
     key: str
     label: str
@@ -198,6 +206,7 @@ class GroupOut(Response):
     folded: bool
     add_label: str | None
     add_defaults: dict[str, str | None]
+    reorder_group: OrderGroupBody | None
 
 
 class EmptyOut(Response):
@@ -249,7 +258,9 @@ class ControlsOut(Response):
 class ListResponse(Response):
     """One page of a Home list: the active view, sort, group, and search echoed,
     the columns, every group, the page's rows in group order, the filtered total
-    (null for the Agent changes), and the cursor of the next page."""
+    (null for the Agent changes), and the cursor of the next page. ``reorders`` is
+    whether the view's rows can be ordered by hand, and ``sorted_words`` what the
+    request sorts or groups by instead of the view's own."""
 
     kind: ListKind
     view: str
@@ -262,17 +273,8 @@ class ListResponse(Response):
     total: int | None
     next_cursor: str | None
     controls: ControlsOut
-    is_order: bool
+    reorders: bool
     sorted_words: str | None
-    empty: EmptyOut
-
-
-class OutlineResponse(Response):
-    """The open projects by phase, then priority, as nested groups and rows."""
-
-    columns: list[ColumnOut]
-    groups: list[GroupOut]
-    rows: list[RowOut]
     empty: EmptyOut
 
 
@@ -329,8 +331,16 @@ class PickerChoiceOut(Response):
     avatar: AvatarOut | None
 
 
+class PlacementOut(PickerChoiceOut):
+    """A group an item can be moved to: the body a reorder takes."""
+
+    group: OrderGroupBody
+
+
 class PickersResponse(Response):
-    """``items``: the open items that are not options, in Home order."""
+    """``items``: the open items that are not options, in Home order. ``placements``:
+    each phase and priority (kind ``project``), and each open project (kind ``step``),
+    the groups a project or a step can be moved to."""
 
     people: list[PickerChoiceOut]
     parties: list[PickerChoiceOut]
@@ -339,6 +349,7 @@ class PickersResponse(Response):
     phases: list[PickerChoiceOut]
     priorities: list[PickerChoiceOut]
     items: list[PickerChoiceOut]
+    placements: list[PlacementOut]
 
 
 # -- Records ------------------------------------------------------------------------

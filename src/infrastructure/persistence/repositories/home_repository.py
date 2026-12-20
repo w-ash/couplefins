@@ -1,6 +1,6 @@
 """SQLAlchemy repositories of the home records. None has a delete (rule 7)."""
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Final, cast
 from uuid import UUID
@@ -231,6 +231,14 @@ class ItemRepository(_HomeRepository[Item, ItemModel]):
             .execution_options(populate_existing=True)
         )
         return await self._one(stmt)
+
+    async def set_positions(self, positions: Mapping[UUID, int]) -> None:
+        # Through the session's rows, so a later read sees the positions; only the
+        # column that changed is written.
+        stmt = select(ItemModel).where(ItemModel.id.in_(id_strs(positions)))
+        for model in (await self._session.execute(stmt)).scalars():
+            model.position = positions[UUID(model.id)]
+        await self._session.flush()
 
     async def lock_graph(self) -> None:
         await self._lock(GRAPH_LOCK_KEY)

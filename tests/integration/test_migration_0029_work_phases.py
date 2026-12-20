@@ -21,7 +21,7 @@ _ITEM = (
 
 @pytest.mark.parametrize(
     ("kind", "priority", "position"),
-    [("task", "must", None), ("project", None, 1), ("project", "soon", None)],
+    [("task", "must", None), ("project", None, -1), ("project", "soon", None)],
 )
 def test_the_checks_refuse_order_fields_that_do_not_fit(
     kind: str, priority: str | None, position: int | None

@@ -680,6 +680,7 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "create_place",
             "update_place",
             "move_item",
+            "reorder_item",
             "apply_move",
             "plan_move",
             "plan_merge",
@@ -713,7 +714,6 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "first_view",
             "history_in_words",
             "home_list",
-            "home_outline",
             "home_record",
             "home_counts",
             "home_summary",
@@ -783,6 +783,4 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
     "list_phases": "The phases in order, for agents on the remote MCP endpoint;"
     " chat reads each project's phase on search_items and get_item.",
     "undo_counts": "The CLI's count of undone agent changes per token.",
-    "undo_done": "The Undo beside a Done just marked on the Home page; chat changes"
-    " a status with update_item.",
 })

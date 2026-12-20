@@ -23,6 +23,7 @@ from src.domain.entities.home import (
     parse_ref,
 )
 from src.domain.exceptions import NotFoundError
+from src.domain.home_order import outline
 from src.domain.home_status import (
     Home,
     ItemStatusView,
@@ -111,6 +112,12 @@ class HomeRead:
     @property
     def items(self) -> Mapping[UUID, Item]:
         return self.home.items
+
+    @property
+    def outline(self) -> list[tuple[Item, int]]:
+        """Every item in the Home pages' order, each with its depth under its
+        project."""
+        return outline(self.items.values(), self.phases)
 
     @property
     def live_parties(self) -> list[Party]:

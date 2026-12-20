@@ -14,7 +14,9 @@ import type { RowOut } from './rowOut.ts';
 /**
  * One page of a Home list: the active view, sort, group, and search echoed,
  * the columns, every group, the page's rows in group order, the filtered total
- * (null for the Agent changes), and the cursor of the next page.
+ * (null for the Agent changes), and the cursor of the next page. ``reorders`` is
+ * whether the view's rows can be ordered by hand, and ``sorted_words`` what the
+ * request sorts or groups by instead of the view's own.
  */
 export interface ListResponse {
   kind: ListKind;
@@ -28,7 +30,7 @@ export interface ListResponse {
   total: number | null;
   next_cursor: string | null;
   controls: ControlsOut;
-  is_order: boolean;
+  reorders: boolean;
   sorted_words: string | null;
   empty: EmptyOut;
 }

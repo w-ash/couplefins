@@ -46,12 +46,14 @@ from src.interface.api.schemas.home import (
     MoveItemRequest,
     PartyResponse,
     PlaceResponse,
+    ReorderRequest,
     SetDateRequest,
-    UndoDoneResponse,
     UndoResponse,
     UpdateItemRequest,
+    UpdateItemResponse,
     UpdatePartyRequest,
     UpdatePlaceRequest,
+    WriteResponse,
 )
 
 router = APIRouter(tags=["home"])
@@ -114,21 +116,29 @@ async def create_item(body: CreateItemRequest, user: CurrentUser) -> UUID:
 @router.patch("/home/items/{item_id}")
 async def update_item(
     item_id: UUID, body: UpdateItemRequest, user: CurrentUser
-) -> UUID:
+) -> UpdateItemResponse:
     ctx = _ctx(user, body.why)
-    changes = _sent(body.changes)
-    return (
-        await run_and_broadcast(items.update_item, ctx, item_id, changes, body.expect)
-    ).id
+    item, change = await run_and_broadcast(
+        items.update_item, ctx, item_id, _sent(body.changes), body.expect
+    )
+    return UpdateItemResponse(id=item.id, change_id=change.id if change else None)
 
 
-@router.post("/home/items/{item_id}/undo-done")
-async def undo_done(item_id: UUID, user: CurrentUser) -> UndoDoneResponse:
-    """Undo your own Done from this page: a done item reopens to the status it had
-    before; any other item stays as it is."""
-    ctx = _ctx(user, "Undid a Done on the Home page")
-    item, reopened = await run_and_broadcast(notices.undo_done, ctx, item_id)
-    return UndoDoneResponse(status=item.status, reopened=reopened)
+@router.post("/home/items/{item_id}/reorder")
+async def reorder_item(
+    item_id: UUID, body: ReorderRequest, user: CurrentUser
+) -> WriteResponse:
+    """Put an item before or after another in a group, or last in it."""
+    ctx = _ctx(user, "Reordered on the Home page")
+    change = await run_and_broadcast(
+        items.reorder_item,
+        ctx,
+        item_id,
+        body.order_group(),
+        body.before_id,
+        body.after_id,
+    )
+    return WriteResponse(change_id=change.id if change else None)
 
 
 @router.post("/home/items/{item_id}/move")
@@ -278,7 +288,8 @@ async def update_place(
 @router.post("/home/changes/{change_id}/undo")
 async def undo_change(change_id: UUID, user: CurrentUser) -> UndoResponse:
     """Undo the write that made the change, unless anything it set moved since: an
-    agent's write, or a person's filing or dismissal of a capture."""
+    agent's write, the reader's own to an item, or a person's filing or dismissal of a
+    capture."""
     ctx = _ctx(user, "Undid a change")
     return UndoResponse(
         undone=await run_and_broadcast(undo.undo_change, ctx, change_id)

@@ -42,18 +42,19 @@ import type {
   MergeItemRequest,
   MoveItemRequest,
   NeedsYouResponse,
-  OutlineResponse,
   PageCountOut,
   PartyResponse,
   PickersResponse,
   PlaceResponse,
   RecordResponse,
+  ReorderRequest,
   SetDateRequest,
-  UndoDoneResponse,
   UndoResponse,
   UpdateItemRequest,
+  UpdateItemResponse,
   UpdatePartyRequest,
-  UpdatePlaceRequest
+  UpdatePlaceRequest,
+  WriteResponse
 } from '../model';
 
 import { customFetch } from '../../client.ts';
@@ -412,9 +413,9 @@ export const useCreateItem = <TError = HTTPValidationError,
  * @summary Update Item
  */
 export const updateItem = async (itemId: string,
-    updateItemRequest: UpdateItemRequest, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
+    updateItemRequest: UpdateItemRequest, options?: Parameters<typeof customFetch>[1]): Promise<UpdateItemResponse> => {
 
-  return customFetch<string>(getUpdateItemUrl(itemId),
+  return customFetch<UpdateItemResponse>(getUpdateItemUrl(itemId),
   {
     ...options,
     method: 'PATCH',
@@ -472,27 +473,27 @@ export const useUpdateItem = <TError = HTTPValidationError,
       > => {
       return useMutation(getUpdateItemMutationOptions(options), queryClient);
     }
-    export const getUndoDoneUrl = (itemId: string,) => {
+    export const getReorderItemUrl = (itemId: string,) => {
 
 
 
 
-  return `/api/v1/home/items/${itemId}/undo-done`
+  return `/api/v1/home/items/${itemId}/reorder`
 }
 
 /**
- * Undo your own Done from this page: a done item reopens to the status it had
- * before; any other item stays as it is.
- * @summary Undo Done
+ * Put an item before or after another in a group, or last in it.
+ * @summary Reorder Item
  */
-export const undoDone = async (itemId: string, options?: Parameters<typeof customFetch>[1]): Promise<UndoDoneResponse> => {
+export const reorderItem = async (itemId: string,
+    reorderRequest: ReorderRequest, options?: Parameters<typeof customFetch>[1]): Promise<WriteResponse> => {
 
-  return customFetch<UndoDoneResponse>(getUndoDoneUrl(itemId),
+  return customFetch<WriteResponse>(getReorderItemUrl(itemId),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reorderRequest)
   }
 );}
 
@@ -500,13 +501,13 @@ export const undoDone = async (itemId: string, options?: Parameters<typeof custo
 
 
 
-export const getUndoDoneMutationKey = () => ['undoDone'] as const;
+export const getReorderItemMutationKey = () => ['reorderItem'] as const;
 
-export const getUndoDoneMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoDone>>, TError,UndoDoneMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof undoDone>>, TError,UndoDoneMutationVariables, TContext> => {
+export const getReorderItemMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderItem>>, TError,ReorderItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reorderItem>>, TError,ReorderItemMutationVariables, TContext> => {
 
-const mutationKey = getUndoDoneMutationKey();
+const mutationKey = getReorderItemMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -516,10 +517,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof undoDone>>, UndoDoneMutationVariables> = (props) => {
-          const {itemId} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reorderItem>>, ReorderItemMutationVariables> = (props) => {
+          const {itemId,data} = props ?? {};
 
-          return  undoDone(itemId,requestOptions)
+          return  reorderItem(itemId,data,requestOptions)
         }
 
 
@@ -529,25 +530,24 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type UndoDoneMutationResult = NonNullable<Awaited<ReturnType<typeof undoDone>>>
-
-    export type UndoDoneMutationError = HTTPValidationError
-    export type UndoDoneMutationVariables = {itemId: string}
+    export type ReorderItemMutationResult = NonNullable<Awaited<ReturnType<typeof reorderItem>>>
+    export type ReorderItemMutationBody = ReorderRequest
+    export type ReorderItemMutationError = HTTPValidationError
+    export type ReorderItemMutationVariables = {itemId: string;data: ReorderRequest}
 
     /**
- * Undo your own Done from this page: a done item reopens to the status it had
- * before; any other item stays as it is.
- * @summary Undo Done
+ * Put an item before or after another in a group, or last in it.
+ * @summary Reorder Item
  */
-export const useUndoDone = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoDone>>, TError,UndoDoneMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useReorderItem = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderItem>>, TError,ReorderItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof undoDone>>,
+        Awaited<ReturnType<typeof reorderItem>>,
         TError,
-        UndoDoneMutationVariables,
+        ReorderItemMutationVariables,
         TContext
       > => {
-      return useMutation(getUndoDoneMutationOptions(options), queryClient);
+      return useMutation(getReorderItemMutationOptions(options), queryClient);
     }
     export const getMoveItemUrl = (itemId: string,) => {
 
@@ -1567,7 +1567,8 @@ export const useUpdatePlace = <TError = HTTPValidationError,
 
 /**
  * Undo the write that made the change, unless anything it set moved since: an
- * agent's write, or a person's filing or dismissal of a capture.
+ * agent's write, the reader's own to an item, or a person's filing or dismissal of a
+ * capture.
  * @summary Undo Change
  */
 export const undoChange = async (changeId: string, options?: Parameters<typeof customFetch>[1]): Promise<UndoResponse> => {
@@ -1621,7 +1622,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Undo the write that made the change, unless anything it set moved since: an
- * agent's write, or a person's filing or dismissal of a capture.
+ * agent's write, the reader's own to an item, or a person's filing or dismissal of a
+ * capture.
  * @summary Undo Change
  */
 export const useUndoChange = <TError = HTTPValidationError,
@@ -1782,120 +1784,7 @@ export const useDismissCapture = <TError = HTTPValidationError,
       > => {
       return useMutation(getDismissCaptureMutationOptions(options), queryClient);
     }
-    export const getGetHomeOutlineUrl = () => {
-
-
-
-
-  return `/api/v1/home/outline`
-}
-
-/**
- * The open projects by phase, then priority.
- * @summary Get Home Outline
- */
-export const getHomeOutline = async ( options?: Parameters<typeof customFetch>[1]): Promise<OutlineResponse> => {
-
-  return customFetch<OutlineResponse>(getGetHomeOutlineUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetHomeOutlineQueryKey = () => {
-    return [
-    `/api/v1/home/outline`
-    ] as const;
-    }
-
-
-export const getGetHomeOutlineQueryOptions = <TData = Awaited<ReturnType<typeof getHomeOutline>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeOutline>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetHomeOutlineQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHomeOutline>>> = ({ signal }) => getHomeOutline({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHomeOutline>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetHomeOutlineQueryResult = NonNullable<Awaited<ReturnType<typeof getHomeOutline>>>
-export type GetHomeOutlineQueryError = unknown
-
-
-/**
- * The open projects by phase, then priority.
- * @summary Get Home Outline
- */
-export function useGetHomeOutline<TData = Awaited<ReturnType<typeof getHomeOutline>>, TError = unknown>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeOutline>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getHomeOutline>>,
-          TError,
-          Awaited<ReturnType<typeof getHomeOutline>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * The open projects by phase, then priority.
- * @summary Get Home Outline
- */
-export function useGetHomeOutline<TData = Awaited<ReturnType<typeof getHomeOutline>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeOutline>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getHomeOutline>>,
-          TError,
-          Awaited<ReturnType<typeof getHomeOutline>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * The open projects by phase, then priority.
- * @summary Get Home Outline
- */
-export function useGetHomeOutline<TData = Awaited<ReturnType<typeof getHomeOutline>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeOutline>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * The open projects by phase, then priority.
- * @summary Get Home Outline
- */
-export function useGetHomeOutline<TData = Awaited<ReturnType<typeof getHomeOutline>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeOutline>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetHomeOutlineQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-export const getGetNeedsYouUrl = (params?: GetNeedsYouParams,) => {
+    export const getGetNeedsYouUrl = (params?: GetNeedsYouParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {

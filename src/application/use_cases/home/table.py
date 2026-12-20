@@ -9,6 +9,8 @@ spec: the view's records, those the search ``q`` finds, then those every filter 
 the records the other filters keep. The records sort by the active sort, records with
 no value for it last, then fall into groups in the group-by's order; the page is cut
 from that order. Counts cover the whole filtered set; rows are built for the page only.
+A view reorders when its own sort is Order and its own grouping is the spec's
+``order_group``; its rows drag while the request keeps both.
 A column is sortable when its key is a sort's key. Every word comes from the spec.
 """
 
@@ -21,6 +23,7 @@ from attrs import define, evolve, field
 
 from src.domain.entities.home import DateKind, ItemStatus, ItemType
 from src.domain.exceptions import ValidationError
+from src.domain.home_order import OrderGroup
 
 if TYPE_CHECKING:
     from _typeshed import SupportsRichComparison
@@ -171,6 +174,13 @@ class PickerChoice:
 
 
 @define(frozen=True, slots=True, kw_only=True)
+class Placement(PickerChoice):
+    """A group an item can be moved to; ``kind`` is the group's."""
+
+    group: OrderGroup
+
+
+@define(frozen=True, slots=True, kw_only=True)
 class Write:
     """The write that saves a cell: ``item`` is PATCH /home/items/{id} with ``field``
     in its changes; ``item_date`` is PUT /home/items/{id}/dates/{date_kind}."""
@@ -249,7 +259,9 @@ class Row:
     """One record in a table. ``group_key`` names its leaf group; ``meta`` is the
     phone's second line; ``cells`` holds a cell for each column it shows anything
     in; ``toggle`` is the write that toggles its done state, either way, when the
-    reader may."""
+    reader may. ``reorder_group`` is the group it is in, for a row that can be ordered
+    among the list's, and ``child_reorder_group`` the group a step dropped on it joins;
+    ``can_drag`` is whether it can be ordered as the list is sorted and grouped now."""
 
     id: UUID
     type: RowType
@@ -263,6 +275,9 @@ class Row:
     flags: tuple[Flag, ...] = ()
     cells: Mapping[str, Cell] = field(factory=dict[str, Cell], converter=shown_cells)
     position: int | None = None
+    can_drag: bool = False
+    reorder_group: OrderGroup | None = None
+    child_reorder_group: OrderGroup | None = None
     has_children: bool = False
     meta: str | None = None
 
@@ -310,9 +325,10 @@ def col(  # ruff: ignore[too-many-arguments] (a column has these parts)
 
 @define(frozen=True, slots=True, kw_only=True)
 class Group:
-    """A group of rows. ``count`` covers the whole filtered set; ``color`` is a token
-    the web styles; an Add row shows when ``add_label`` is set, and starts from
-    ``add_defaults``."""
+    """A group of rows. ``count`` covers the whole filtered set, and the groups nested
+    under it; ``color`` is a token the web styles; an Add row shows when ``add_label``
+    is set, and starts from ``add_defaults``. ``reorder_group`` is the group a row
+    dropped on it joins."""
 
     key: str
     label: str
@@ -325,6 +341,7 @@ class Group:
     folded: bool = False
     add_label: str | None = None
     add_defaults: Mapping[str, str | None] = field(factory=dict[str, str | None])
+    reorder_group: OrderGroup | None = None
 
 
 @define(frozen=True, slots=True, kw_only=True)
@@ -395,7 +412,8 @@ class Filter[T]:
 @define(frozen=True, slots=True, kw_only=True)
 class ListSpec[T]:
     """A kind's list: its views, sorts, group-bys, and filters, how a record becomes a
-    row in a group, and its search text (folded)."""
+    row in a group, and its search text (folded). ``order_group`` is the group-by whose
+    groups hold records in their stored order; None for records with none."""
 
     kind: ListKind
     views: tuple[View[T], ...]
@@ -404,9 +422,14 @@ class ListSpec[T]:
     filters: tuple[Filter[T], ...]
     row: Callable[[T, str], Row]
     search: Callable[[T], str]
+    order_group: str | None = None
 
     def view(self, key: str) -> View[T]:
         return _named(self.views, key, "view")
+
+    def reorders(self, view: View[T]) -> bool:
+        """Whether the view's records can be ordered by hand."""
+        return view.sort == "order" and view.group == self.order_group
 
 
 # The empty words of a list a search or a filter narrows.
@@ -468,7 +491,9 @@ class Controls:
 @define(frozen=True, slots=True, kw_only=True)
 class ListRead:
     """One page of a list, with what the table needs to draw it. ``total`` counts
-    the filtered set; ``sorted_words`` is None while the sort is the view's own."""
+    the filtered set. ``reorders`` is whether the view's rows can be ordered by hand;
+    ``sorted_words`` says what the request sorts or groups by when that is not the
+    view's own (a grouping only in a view that reorders), else None."""
 
     kind: ListKind
     view: str
@@ -481,7 +506,7 @@ class ListRead:
     total: int | None
     next_cursor: str | None
     controls: Controls
-    is_order: bool
+    reorders: bool
     sorted_words: str | None
     empty: Empty
 
@@ -616,16 +641,20 @@ def matching[T](spec: ListSpec[T], records: Iterable[T], params: ListParams) -> 
 def _grouped[T](
     group_by: GroupBy[T], records: Sequence[T], *, narrowed: bool
 ) -> tuple[list[Group], list[tuple[str, T]]]:
-    """The groups, each with its count, and the records by group, each with its
-    group's key. A group with no records stays when the grouping keeps empty ones and
+    """The groups, each with its count (a parent's is the sum of its children's), and
+    the records by group, each with its group's key. A group with no records stays when the grouping keeps empty ones and
     nothing narrows the list."""
     keyed = [(group_by.of(r), r) for r in records]
     counts: dict[str, int] = {}
     for key, _ in keyed:
         counts[key] = counts.get(key, 0) + 1
+    found = group_by.groups(set(counts))
+    for g in found:
+        if g.parent_key is not None and g.key in counts:
+            counts[g.parent_key] = counts.get(g.parent_key, 0) + counts[g.key]
     groups = [
         evolve(g, count=counts.get(g.key, 0))
-        for g in group_by.groups(set(counts))
+        for g in found
         if g.key in counts or (group_by.keep_empty and not narrowed)
     ]
     order = {g.key: n for n, g in enumerate(groups)}
@@ -651,14 +680,19 @@ def run_list[T](
     start = _start(params.cursor)
     q = (params.q or "").strip()
     found = _found(spec, view, records, q)
-    keeps = _keeps(spec, active)
     groups, keyed = _grouped(
         group_by,
-        _sorted([r for r in found if keeps(r)], sort),
+        _sorted(list(filter(_keeps(spec, active), found)), sort),
         narrowed=bool(q) or group_by.key in active,
     )
     page = keyed[start : start + params.limit]
     end = start + len(page)
+    sorted_words = None
+    if sort.key != view.sort:
+        sorted_words = f"Sorted by {sort.label}"
+    elif spec.reorders(view) and group_by.key != view.group:
+        sorted_words = f"Grouped by {group_by.label}"
+    drags = spec.reorders(view) and sorted_words is None
     return ListRead(
         kind=spec.kind,
         view=view.key,
@@ -674,7 +708,10 @@ def run_list[T](
             for c in view.columns
         ),
         groups=tuple(groups),
-        rows=tuple(spec.row(r, key) for key, r in page),
+        rows=tuple(
+            evolve(row, can_drag=drags and row.reorder_group is not None)
+            for row in (spec.row(r, key) for key, r in page)
+        ),
         total=len(keyed),
         next_cursor=str(end) if end < len(keyed) else None,
         controls=Controls(
@@ -700,8 +737,8 @@ def run_list[T](
             ),
             filters=_options(spec, found, active),
         ),
-        is_order=sort.key == "order",
-        sorted_words=None if sort.key == view.sort else f"Sorted by {sort.label}",
+        reorders=spec.reorders(view),
+        sorted_words=sorted_words,
         empty=NO_MATCHES if q or active else view.empty,
     )
 

@@ -400,7 +400,7 @@ class _OrderFields(_Args):
         default=None,
         ge=0,
         le=POSITION_MAX,
-        description="A step's place among the items under its parent; null clears.",
+        description="The item's place in its group, from 0; null is last.",
     )
 
     @model_validator(mode="after")
@@ -1022,7 +1022,10 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "Change an item's fields: status, title, owner, doer, waits, dates of the "
         "item's own (asked_on, expect_by, target, firm_due), lead time, area, sharing, "
         "notes, a decision's settings, a project's phase_id (list_phases) and "
-        "priority, and a step's position among its siblings. Every change applies at "
+        "priority, and any item's position in its group, from 0: a project's group is "
+        "its phase and priority, any other item's is its parent. A position is an "
+        "insert, and the rest of the group is renumbered; null, or one past the end, "
+        "is last. Every change applies at "
         "once, on any item, whoever owns it; its owner can undo it on the Home page. "
         "A status move that is never allowed (a decision to done, out of merged, to "
         "or from decided or final) refuses the call, and nothing is kept. Pass expect "
@@ -1179,9 +1182,9 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "Move an item under another parent, or change its type (a project has no "
         "parent; every other item has one). The item keeps its ref and status. "
         "Applies at once, on any item, whoever owns it. What no longer fits is "
-        "cleared, each as a recorded change: an owner off a task or option, a "
-        "position off a project or an item that leaves its parent, and a phase and "
-        "priority off anything but a project. A step made a project or decision keeps "
+        "cleared, each as a recorded change: an owner off a task or option, and a "
+        "phase and priority off anything but a project. It goes last in its new "
+        "group. A step made a project or decision keeps "
         "its owner, else the person this token acts for owns it. A done item never "
         f"becomes a decision or option. {_TITLES} {_WRITE}",
         WRITE,
@@ -1194,7 +1197,8 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "Put projects and steps in order in one write: phases (set_phase), moves "
         "(move_item), merges (merge_item: item closes Merged into into, "
         "which stays), and an item's phase, priority, or position (update_item "
-        "with only those fields). All or nothing in one transaction: if one is "
+        "with only those fields). To set a group's order, send its items in that order "
+        "with positions 0, 1, 2. All or nothing in one transaction: if one is "
         "refused, none is kept, and the error names it as changes.<index>. No other "
         "kind or field is taken. Each change applies at once, as move_item and "
         "update_item do. A dry run reports each change's result. To take a batch "

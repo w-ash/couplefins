@@ -860,6 +860,7 @@ export function pickersRead(): PickersResponse {
       choice(IDS.task, "Book a start date", "Roof", "task"),
       choice(step(2), "Order the shingles", "Roof", "task"),
     ],
+    placements: [],
   };
 }
 

@@ -142,7 +142,7 @@ _CARRIED: Final[Mapping[str, str]] = {
 
 # A reason the app filled in because the writer gave none.
 _STOCK_REASON: Final = re.compile(
-    r"(Marked done|Changed|Added( an? \w+)?|Said (yes|no)|Undid an answer"
+    r"(Marked done|Changed|Reordered|Added( an? \w+)?|Said (yes|no)|Undid an answer"
     r"|Undid a Done|Ticked|Unticked|Captured) on the (Work page|Home page|daily notice)"
     r"|(Added a|Ended the) (blocker|place)|Ended the link|Filed a capture|Undid a change"
 )
@@ -151,6 +151,14 @@ _STOCK_REASON: Final = re.compile(
 def dotted(*parts: str | None) -> str:
     """The parts that are set, joined by middle dots."""
     return " · ".join(p for p in parts if p)
+
+
+def _shows(change: Change) -> bool:
+    """Whether a page shows the change: not a hidden field, an empty field of a new
+    record, or a place with the same number in a new group."""
+    return change.field not in _HIDDEN and (change.old_value or None) != (
+        change.new_value or None
+    )
 
 
 def given_reason(why: str) -> str | None:
@@ -199,9 +207,9 @@ class LogWords:
         return _FIELD_LABELS.get(field) or field.replace("_", " ").capitalize()
 
     def fields(self, change: Change) -> str | None:
-        """One change as its field and values, "Title: Old → New". None for a field no
-        page shows, and for an empty field of a new record."""
-        if change.field in _HIDDEN or not (change.old_value or change.new_value):
+        """One change as its field and values, "Title: Old → New". None for a change no
+        page shows (``_shows``)."""
+        if not _shows(change):
             return None
         if change.field == "blocked_by":
             return "Blocker added" if change.new_value else "Blocker removed"
@@ -358,13 +366,7 @@ def _said(words: LogWords, write: Sequence[Change]) -> tuple[str, ...]:
             ),
         )
     shown = sorted(
-        (
-            c
-            for c in write
-            if c.field not in _HIDDEN
-            and (c.old_value or c.new_value)
-            and _CARRIED.get(c.field) not in by_field
-        ),
+        (c for c in write if _shows(c) and _CARRIED.get(c.field) not in by_field),
         key=lambda c: _LEADS.index(c.field) if c.field in _LEADS else len(_LEADS),
     )
     said = [words.happened(c, by_field) for c in shown]

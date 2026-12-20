@@ -135,7 +135,6 @@ def test_a_view_holds_its_records_in_group_order_with_counts() -> None:
     assert [r.group_key for r in read.rows] == ["red", "red", "red", "blue"]
     assert read.total == 4
     assert [(v.key, v.count) for v in read.controls.views] == [("open", 4), ("all", 5)]
-    assert read.is_order
     assert read.sorted_words is None
 
 
@@ -183,7 +182,6 @@ def test_records_with_no_value_for_the_sort_go_last_either_way() -> None:
     up = run_list(spec, JOBS, ListParams(view="all", sort="due"))
     assert _ids(up.rows) == [2, 4, 1, 5, 3]
     assert up.sorted_words == "Sorted by Due"
-    assert not up.is_order
     down = run_list(spec, JOBS, ListParams(view="all", sort="late"))
     assert _ids(down.rows) == [5, 1, 4, 2, 3]
 

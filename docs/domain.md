@@ -268,6 +268,8 @@ Home holds the household's projects, tasks, decisions, people and firms, and pla
 | the change record | `change` | History |
 | the daily notice | `notice` | Daily notice |
 
+**Order.** Every item has a `position`, its place in its group, from 0. A project's group is its phase and priority (none of either is a group too); any other item's group is its parent. A group holds every member whatever its status, with no gap and no tie. A position given is an insert, and an item that enters a group goes last unless the write gives a place. The change record has the moved item's change only: the items that shift get a new number and no change.
+
 Tables: `items`, `item_dates`, `item_former_ids`, `item_blockers`, `item_places`, `phases`, `captures`, `parties`, `places`, `changes`, `notice_events`.
 
 ## Accounting Concepts Mapping

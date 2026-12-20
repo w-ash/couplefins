@@ -384,7 +384,7 @@ describe("RecordPanel", () => {
         sent.push(String(params.id));
         // The first record's write is never answered.
         if (params.id === IDS.task) await delay("infinite");
-        return HttpResponse.json("id");
+        return HttpResponse.json({ id: params.id, change_id: "change-1" });
       }),
     );
     const { client, show } = setup();

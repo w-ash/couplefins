@@ -15,9 +15,10 @@ The views hold what the Home pages hold:
 A project's tasks (``?project=``) open on Steps: its tasks and decisions in order, the
 open ones in the project's group and the settled ones in a folded Done group.
 
-A list's default order (``order``) is the outline: projects by phase, priority,
-underway first, forecast, and title; each one's steps by position under it. A sort's
-label is its column's header.
+A list's default order (``order``) is the outline: projects by phase, priority, and
+position; each one's steps by position under it. A person orders projects among those of
+a phase and priority, and a project's open steps among themselves; a step under another
+step, or under an option, keeps its place. A sort's label is its column's header.
 """
 
 from collections.abc import Callable, Iterable, Sequence
@@ -103,8 +104,10 @@ from src.domain.entities.home import (
     UNFINISHED_STATUSES,
     Item,
     Phase,
+    Priority,
     finished_phases,
 )
+from src.domain.home_order import ProjectGroup, StepGroup, group_of
 from src.domain.home_status import day_text, tasks_waiting_on
 from src.domain.months import month_of, shift_month
 
@@ -200,39 +203,42 @@ def phase_color(s: Sheet, phase_id: UUID | None) -> Color:
     return chart(s.read.phases.index(phase)) if phase else NEUTRAL
 
 
-def phase_group(s: Sheet, phase: Phase | None, *, adds: bool) -> Group:
-    """A phase's group: its dates, its color, and whether it is now; with ``adds``, an
-    Add row for a project in it."""
+def phase_name(phase: Phase | None) -> str:
+    return phase.name if phase else "No phase"
+
+
+def priority_name(priority: Priority | None) -> str:
+    return PRIORITY_LABELS[priority] if priority else "No priority"
+
+
+def phase_group(s: Sheet, phase: Phase | None) -> Group:
+    """A phase's group: its dates, its color, and whether it is now."""
     return Group(
         key=key_of(phase.id if phase else None),
-        label=phase.name if phase else "No phase",
+        label=phase_name(phase),
         color=phase_color(s, phase.id if phase else None),
         meta=phase_words(phase, s.today) if phase else None,
         is_now=phase is not None and is_now(phase, s.today),
-        add_label="Add project" if adds else None,
-        add_defaults={"phase_id": str(phase.id) if phase else None} if adds else {},
     )
 
 
-def phase_group_by(s: Sheet, *, adds: bool = False) -> GroupBy[Item]:
-    """Group by phase: every phase in order, rows or not, then No phase when a row
-    has none. A finished phase (``finished_phases``) shows only with rows."""
+def shown_phases(s: Sheet, keys: set[str]) -> list[Phase | None]:
+    """The phases a grouping shows: every phase in order, rows or not, then None when a
+    row has no phase. A finished phase (``finished_phases``) shows only with rows."""
     finished = finished_phases(s.read.items.values())
+    return [
+        *(p for p in s.read.phases if p.id not in finished or key_of(p.id) in keys),
+        *([None] if NONE_VALUE in keys else []),
+    ]
 
-    def shown(phase: Phase | None, keys: set[str]) -> bool:
-        if phase is None:
-            return NONE_VALUE in keys
-        return phase.id not in finished or key_of(phase.id) in keys
 
+def phase_group_by(s: Sheet) -> GroupBy[Item]:
+    """Group a project's work by its phase (``shown_phases``)."""
     return GroupBy(
         key="phase",
         label="Phase",
         of=lambda i: key_of(p.id if (p := s.phase(i)) else None),
-        groups=lambda keys: [
-            phase_group(s, p, adds=adds)
-            for p in (*s.read.phases, None)
-            if shown(p, keys)
-        ],
+        groups=lambda keys: [phase_group(s, p) for p in shown_phases(s, keys)],
         keep_empty=True,
     )
 
@@ -254,6 +260,7 @@ def project_group(
         meta=meta(project),
         add_label=add_label,
         add_defaults={"parent_id": str(project.id)},
+        reorder_group=StepGroup(project.id),
     )
 
 
@@ -364,9 +371,7 @@ def project_filter(s: Sheet) -> Filter[Item]:
 def phase_filter(s: Sheet) -> Filter[Item]:
     def values(i: Item) -> list[Option]:
         phase = s.phase(i)
-        if phase is None:
-            return [Option(NONE_VALUE, "No phase")]
-        return [Option(str(phase.id), phase.name)]
+        return [Option(key_of(phase.id if phase else None), phase_name(phase))]
 
     return Filter("phase", "Phase", values)
 
@@ -662,8 +667,13 @@ def task_row(s: Sheet, item: Item, group: str) -> Row:
 
 
 def step_row(s: Sheet, item: Item, group: str) -> Row:
-    """A row of a project's steps: a decision's as Decisions show it, else a task's."""
-    return (decision_row if item.type == "decision" else task_row)(s, item, group)
+    """A task's or a decision's row. One directly under its project, with something left
+    to do or decide, can be ordered among the project's steps."""
+    row = (decision_row if item.type == "decision" else task_row)(s, item, group)
+    parent = s.read.items.get(item.parent_id) if item.parent_id else None
+    if parent is None or parent.type != "project" or is_settled(item):
+        return row
+    return evolve(row, reorder_group=group_of(item))
 
 
 def is_step(s: Sheet, item: Item) -> bool:
@@ -863,6 +873,7 @@ def task_spec(
         ),
         row=lambda i, g: step_row(s, i, g),
         search=lambda i: item_search(s, i),
+        order_group="steps" if steps_of else "project",
     )
 
 
@@ -870,6 +881,8 @@ def task_spec(
 
 
 PROJECT_COLUMNS: Final = (
+    # A slot for the chevron, and one for the mark of a step under the project.
+    col("check", "", "check", 60, 60),
     col("title", "Project", "title", None, TITLE_MIN),
     status_col(),
     col("health", "Health", "status", 104, 96, 3),
@@ -897,8 +910,9 @@ _NO_ONE: Final = "No one"
 
 
 def project_row(s: Sheet, project: Item, group: str) -> Row:
-    """A project's row: every cell a table, an outline, or a board card draws."""
-    return s.row(
+    """A project's row, which can be ordered among those of its phase and priority, and
+    which a step can be dropped on. ``has_children``: it has an open step to show."""
+    row = s.row(
         project,
         group,
         {
@@ -918,29 +932,66 @@ def project_row(s: Sheet, project: Item, group: str) -> Row:
             "holds": holds_cell(s, project),
         },
     )
+    return evolve(
+        row,
+        reorder_group=group_of(project),
+        child_reorder_group=StepGroup(project.id),
+        has_children=any(not is_settled(i) for i in project_steps(s, project)),
+    )
 
 
-def priority_groups(phase: Phase | None = None, *, nested: bool = False) -> list[Group]:
-    """Must, Should, Could, Won't, and No priority, each with an Add row for a project
-    of it. ``nested`` puts them under a phase's group (``phase``, or No phase), whose
-    key heads each of theirs."""
-    parent = key_of(phase.id if phase else None) if nested else None
-    found: list[Group] = []
-    for priority in (*PRIORITIES, None):
-        defaults: dict[str, str | None] = {"priority": priority}
-        if nested:
-            defaults["phase_id"] = str(phase.id) if phase else None
-        key = priority or NONE_VALUE
-        found.append(
-            Group(
-                key=f"{parent}/{key}" if parent else key,
-                label=PRIORITY_LABELS[priority] if priority else "No priority",
-                parent_key=parent,
-                add_label="Add project",
-                add_defaults=defaults,
-            )
+def priority_groups(phase: Phase | None) -> list[ProjectGroup]:
+    """The order's groups in a phase: Must, Should, Could, Won't, and no priority."""
+    phase_id = phase.id if phase else None
+    return [ProjectGroup(phase_id, priority) for priority in (*PRIORITIES, None)]
+
+
+def group_key(group: ProjectGroup) -> str:
+    """The group's key: its phase's, a slash, and its priority's."""
+    return f"{key_of(group.phase_id)}/{group.priority or NONE_VALUE}"
+
+
+def phase_priority_group_by(s: Sheet) -> GroupBy[Item]:
+    """Group projects by phase (``shown_phases``), each with the progress of its open
+    projects and an Add row, and inside it by priority (``priority_groups``)."""
+    by_phase: dict[UUID | None, list[Item]] = {}
+    for p in s.read.items.values():
+        if p.type == "project" and p.status in UNFINISHED_STATUSES:
+            by_phase.setdefault(p.phase_id, []).append(p)
+
+    def nested(phase: Phase | None) -> list[Group]:
+        phase_id = phase.id if phase else None
+        head = evolve(
+            phase_group(s, phase),
+            progress=progress_cell(s, *by_phase.get(phase_id, ())).progress,
+            add_label="Add project",
+            add_defaults={"phase_id": str(phase_id) if phase_id else None},
         )
-    return found
+        return [
+            head,
+            *(
+                Group(
+                    key=group_key(group),
+                    label=priority_name(group.priority),
+                    parent_key=head.key,
+                    reorder_group=group,
+                )
+                for group in priority_groups(phase)
+            ),
+        ]
+
+    return GroupBy(
+        key="phase",
+        label="Phase",
+        of=lambda p: group_key(ProjectGroup(p.phase_id, p.priority)),
+        groups=lambda keys: [
+            g
+            for phase in shown_phases(s, {k.partition("/")[0] for k in keys})
+            for g in nested(phase)
+        ],
+        keep_empty=True,
+        hides=("priority",),
+    )
 
 
 def project_spec(s: Sheet) -> ListSpec[Item]:
@@ -1011,12 +1062,20 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
         views=views,
         sorts=sorts,
         group_bys=(
-            phase_group_by(s, adds=True),
+            phase_priority_group_by(s),
             GroupBy(
                 key="priority",
                 label="Priority",
                 of=lambda p: p.priority or NONE_VALUE,
-                groups=lambda _keys: priority_groups(),
+                groups=lambda _keys: [
+                    Group(
+                        key=p or NONE_VALUE,
+                        label=priority_name(p),
+                        add_label="Add project",
+                        add_defaults={"priority": p},
+                    )
+                    for p in (*PRIORITIES, None)
+                ],
                 keep_empty=True,
             ),
             status_group_by(s, _PROJECT_STATES),
@@ -1066,16 +1125,13 @@ def project_spec(s: Sheet) -> ListSpec[Item]:
             Filter(
                 "priority",
                 "Priority",
-                lambda p: [
-                    Option(p.priority, PRIORITY_LABELS[p.priority])
-                    if p.priority
-                    else Option(NONE_VALUE, "No priority")
-                ],
+                lambda p: [Option(p.priority or NONE_VALUE, priority_name(p.priority))],
             ),
             phase_filter(s),
         ),
         row=lambda p, g: project_row(s, p, g),
         search=lambda p: item_search(s, p),
+        order_group="phase",
     )
 
 
@@ -1229,6 +1285,7 @@ def decision_spec(s: Sheet, scope: Sequence[Item]) -> ListSpec[Item]:
             phase_filter(s),
             place_filter(s),
         ),
-        row=lambda d, g: decision_row(s, d, g),
+        row=lambda d, g: step_row(s, d, g),
         search=lambda d: item_search(s, d),
+        order_group="project",
     )

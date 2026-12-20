@@ -60,6 +60,23 @@ async def test_undo_of_a_choice_reopens_a_persons_later_choice() -> None:
         assert (undone, after) == (False, {"Which wood": "final", "Cedar": "decided"})
 
 
+async def test_undo_of_an_agents_choice_on_a_decided_decision_reopens_it() -> None:
+    """Alice chooses Oak on a decision of both; the agent's choice then settles it."""
+    async with mcp_app() as client:
+        w = await _world(client)
+        await _decision(w, "both")
+        await _alice(w, "choose", option_ids=[w.ids["Oak"]])
+        assert (await w.item("Which wood"))["status"] == "decided"
+        await _agent_chooses_oak(w)
+        choice = next(
+            x
+            for x in await _writes(w)
+            if any(c["new_value"] == "final" for c in x["changes"])
+        )
+        assert await _undo(w, choice["id"]) is True
+        assert (await w.item("Which wood"))["status"] == "open"
+
+
 async def test_undo_of_a_choice_leaves_its_other_writes_applied() -> None:
     """Undo of the agent's choice reopens the decision; the choice's writes to the
     options and their work must not stay in the review as applied agent changes."""

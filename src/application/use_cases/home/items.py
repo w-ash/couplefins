@@ -1,17 +1,18 @@
-"""Create, change, move, and merge items, each through the one write path."""
+"""Create, change, order, move, and merge items, each through the one write path."""
 
 from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import Final
 from uuid import UUID
 
-from attrs import evolve
+from attrs import asdict, evolve
 
 from src.application.use_cases._shared.entity_lookup import require_by_id
 from src.application.use_cases._shared.home_writes import (
     CAPTURE,
     CAPTURE_NOT_YOURS,
     ITEM,
+    ITEM_ORDER_FIELDS,
     ITEM_PARTY_FIELDS,
     Actor,
     ChangeRecorder,
@@ -20,9 +21,11 @@ from src.application.use_cases._shared.home_writes import (
     apply_item_changes,
     check_item_parent,
     check_no_loop,
-    field_value,
     insert_item,
+    lock_order,
     patched,
+    place,
+    record_fields,
     require_item,
     require_item_for_update,
     require_references,
@@ -43,6 +46,7 @@ from src.domain.entities.home import (
 )
 from src.domain.entities.person import Person
 from src.domain.exceptions import ForbiddenError, ValidationError
+from src.domain.home_order import OrderGroup, ProjectGroup, group_of, members
 from src.domain.literals import parse_literal
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
@@ -62,8 +66,10 @@ async def update_item(
     item_id: UUID,
     changes: Mapping[str, object],
     expect: Mapping[str, str | None] = MappingProxyType({}),
-) -> Item:
-    """Change an item's fields. Raise ValidationError when a rule refuses it.
+) -> tuple[Item, Change | None]:
+    """Change an item's fields. Raise ValidationError when a rule refuses it. Return
+    the item and the write's first change, which an undo of it names; None when
+    nothing changed.
 
     The item's row is locked for the write. A person's write applies even when the
     value they read has since changed; the change keeps the value it replaced and the
@@ -73,8 +79,10 @@ async def update_item(
     capture back on its person's Captured list.
     """
     recorder = ChangeRecorder.start(ctx)
-    if changes.keys() & set(ITEM_PARTY_FIELDS):
-        # Before the item's row, the order in which a party merge takes them.
+    # Before the item's row, the order in which a party merge takes them.
+    if changes.keys() & set(ITEM_ORDER_FIELDS):
+        await lock_order(uow)
+    elif changes.keys() & set(ITEM_PARTY_FIELDS):
         await uow.parties.lock_names()
     item = await require_item_for_update(uow, item_id)
     saved = await apply_item_changes(
@@ -82,9 +90,58 @@ async def update_item(
     )
     if _is_no(item, changes):
         await _no_reopens_capture(uow, recorder, item)
-    await recorder.save(uow)
+    first = await recorder.save(uow)
     await uow.commit()
-    return saved
+    return saved, first
+
+
+async def reorder_item(
+    uow: UnitOfWorkProtocol,
+    ctx: WriteContext,
+    item_id: UUID,
+    group: OrderGroup,
+    before_id: UUID | None = None,
+    after_id: UUID | None = None,
+) -> Change | None:
+    """Put an item in a group, next to one of its items: before ``before_id``, or after
+    ``after_id``; with neither, last. Return the write's first change, as
+    ``update_item`` does; None for a drop in place.
+
+    Raise ValidationError for a neighbor that is not in the group, and for a group of
+    another kind than the item's.
+    """
+    recorder = ChangeRecorder.start(ctx)
+    await lock_order(uow)
+    item = await require_item_for_update(uow, item_id)
+    if type(group) is not type(group_of(item)):
+        raise ValidationError("A project moves among projects, and a step among steps")
+    index = None
+    if (neighbor_id := before_id or after_id) is not None:
+        neighbor = await require_item(uow, neighbor_id)
+        if neighbor.id == item.id:
+            raise ValidationError("An item goes before or after another one")
+        if group_of(neighbor) != group:
+            raise ValidationError(
+                f"{neighbor.title} is not in that group; reload the list"
+            )
+        order = members(group, await uow.items.list_all())
+        others = [i for i in order if i != item.id]
+        index = others.index(neighbor.id) + (before_id is None)
+    if isinstance(group, ProjectGroup):
+        changes = {**asdict(group), "position": index}
+        await apply_item_changes(uow, recorder, item, changes, {})
+    else:
+        await apply_move(
+            uow,
+            recorder,
+            item,
+            item.type,
+            group.parent_id,
+            also={"position": index},
+        )
+    first = await recorder.save(uow)
+    await uow.commit()
+    return first
 
 
 def reviews(person_id: UUID | None, item: Item, items: Mapping[UUID, Item]) -> bool:
@@ -211,6 +268,7 @@ async def move_item(
 ) -> Item:
     """Promote, demote, or re-parent: a new type and parent. The ref never changes."""
     recorder = ChangeRecorder.start(ctx)
+    await lock_order(uow)
     item = await require_item_for_update(uow, item_id)
     saved = await apply_move(uow, recorder, item, item_type, parent_id, pick)
     await recorder.save(uow)
@@ -219,7 +277,7 @@ async def move_item(
 
 
 # What a move clears when it no longer fits the item's new type or parent.
-CLEARED_BY_MOVE: Final = ("owner_person_id", "position", "phase_id", "priority")
+CLEARED_BY_MOVE: Final = ("owner_person_id", "phase_id", "priority")
 # What a move may change, in the order its changes are recorded.
 _MOVED_FIELDS: Final = ("type", "parent_id", "pick", *CLEARED_BY_MOVE)
 
@@ -237,30 +295,20 @@ async def apply_move(  # ruff: ignore[too-many-arguments] (a move has these part
 ) -> Item:
     """Give the item a new type and parent, under every rule, and record each change.
 
-    What no longer fits is cleared: an owner off anything but a project or decision, a
-    position off a project or an item that leaves its parent, and a phase and priority
-    off anything but a project. A done item never becomes a decision or option.
-    ``also`` sets other fields with the move: an undo's restored values, which keep a
-    position set since, or an agent's. ``reverses`` names, by field, the change each
-    undoes. The caller saves the changes and commits.
+    What no longer fits is cleared: an owner off anything but a project or decision, and
+    a phase and priority off anything but a project. A done item never becomes a
+    decision or option. An item in a new group goes last in it, unless ``also`` gives a
+    position. ``also`` sets other fields with the move: an undo's restored values, an
+    agent's, or a drop's position. ``reverses`` names, by field, the change each undoes.
+    The caller holds ``lock_order``, saves the changes, and commits.
     """
-    moved, changes = await plan_move(
-        uow, item, item_type, parent_id, pick, also=also, reverses=reverses
-    )
-    saved = await uow.items.save(moved)
-    for name in dict.fromkeys((*_MOVED_FIELDS, *changes)):
-        recorder.record(
-            ITEM,
-            item.id,
-            name,
-            field_value(item, name),
-            field_value(saved, name),
-            reverses=reverses.get(name),
-        )
+    moved, changes = await plan_move(uow, item, item_type, parent_id, pick, also=also)
+    saved = await place(uow, item, moved, changes)
+    record_fields(recorder, item, saved, (*_MOVED_FIELDS, *changes), reverses=reverses)
     return saved
 
 
-async def plan_move(  # ruff: ignore[too-many-arguments] (a move has these parts)
+async def plan_move(
     uow: UnitOfWorkProtocol,
     item: Item,
     item_type: ItemType,
@@ -268,7 +316,6 @@ async def plan_move(  # ruff: ignore[too-many-arguments] (a move has these parts
     pick: Pick | None = None,
     *,
     also: Mapping[str, object] = MappingProxyType({}),
-    reverses: Mapping[str, UUID] = MappingProxyType({}),
 ) -> tuple[Item, dict[str, object]]:
     """The item as ``apply_move`` would save it, and the changes, under every rule;
     nothing is saved."""
@@ -288,8 +335,6 @@ async def plan_move(  # ruff: ignore[too-many-arguments] (a move has these parts
     }
     if item_type not in {"project", "decision"}:
         changes["owner_person_id"] = None
-    if item_type == "project" or (parent_id != item.parent_id and not reverses):
-        changes["position"] = None
     if item_type != "project":
         changes |= {"phase_id": None, "priority": None}
     changes |= also
@@ -307,6 +352,7 @@ async def merge_items(
     Raise ValidationError while anything under the absorbed item is still open.
     """
     recorder = ChangeRecorder.start(ctx)
+    await lock_order(uow)
     absorbed = await require_item_for_update(uow, absorbed_id)
     survivor = await require_item(uow, survivor_id)
     merged = await plan_merge(uow, absorbed, survivor)

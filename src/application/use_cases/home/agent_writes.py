@@ -29,6 +29,7 @@ from src.application.use_cases._shared.home_writes import (
     WriteContext,
     as_text,
     field_value,
+    lock_order,
     require_item,
     require_item_for_update,
 )
@@ -69,6 +70,7 @@ from src.domain.entities.home import (
     owner_of,
 )
 from src.domain.exceptions import DomainError, ValidationError
+from src.domain.home_order import group_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 # The types that need an owner of their own while open (rule 2).
@@ -107,20 +109,22 @@ async def agent_update_item(
 ) -> AgentUpdateResult:
     """Apply every field change at once, under every rule (``update_item``); a rule
     broken refuses the whole write. ``expect`` is kept as the value read. The fields
-    answered are the ones the call named, and an owner the write set beside them."""
+    answered are the ones the call named, and the owner and the place the write set
+    beside them."""
     _require_agent(ctx)
     before = await require_item(uow, item_id)
-    saved = await update_item(uow, ctx, item_id, changes, expect)
+    saved, _ = await update_item(uow, ctx, item_id, changes, expect)
     owner = (
         ["owner_person_id"] if before.owner_person_id != saved.owner_person_id else []
     )
+    position = ["position"] if group_of(before) != group_of(saved) else []
     fields = tuple(
         FieldChange(
             name,
             as_text(field_value(before, name)),
             as_text(field_value(saved, name)),
         )
-        for name in dict.fromkeys([*changes, *owner])
+        for name in dict.fromkeys([*changes, *owner, *position])
     )
     return AgentUpdateResult(item=saved, fields=fields)
 
@@ -441,6 +445,7 @@ async def agent_move_item(
     cleared (``apply_move``). A step made a project or decision keeps its owner, else
     the token's person owns it."""
     _require_agent(ctx)
+    await lock_order(uow)
     item = await find_item(uow, command.item)
     parent = await find_item(uow, command.parent) if command.parent else None
     items = {i.id: i for i in await uow.items.list_all()}
@@ -517,7 +522,7 @@ async def agent_choose(
     return await choose_options(uow, ctx, decision.id, options, command.outcome)
 
 
-# The fields a batch orders by: a project's phase and priority, a step's position.
+# The fields a batch orders by: a project's phase and priority, an item's position.
 ORDER_FIELDS: Final = frozenset({"phase", "priority", "position"})
 
 
@@ -565,6 +570,8 @@ async def agent_apply_batch(
     _require_agent(ctx)
     if not steps:
         raise ValidationError("A batch holds at least one change")
+    # Before any step reads an item: a place is worked out from what was read.
+    await lock_order(uow)
     batch = one_commit(uow)
     results: list[BatchResult] = []
     for i, step in enumerate(steps):

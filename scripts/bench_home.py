@@ -425,6 +425,11 @@ def _item_tree(seed: Seed, n_items: int) -> None:
         )
         for n in range(max(1, n_items // 15))
     ]
+    in_group: Counter[tuple[object, object]] = Counter()
+    for project in projects:
+        group = project.row["phase_id"], project.row["priority"]
+        project.row["position"] = in_group[group]
+        in_group[group] += 1
     while len(seed.items) < n_items:
         made, left = _weighted(rng, ITEM_MIX), n_items - len(seed.items)
         if made == "decision" and left > MIN_OPTIONS:
@@ -822,7 +827,6 @@ HOME: Final = "/api/v1/home"
 READS: Final = (
     Read("summary", f"{HOME}/summary"),
     Read("record history", f"{HOME}/records/{{record}}/history"),
-    Read("outline", f"{HOME}/outline"),
     Read("needs you", f"{HOME}/needs-you"),
     Read("counts", f"{HOME}/counts"),
     Read("pickers", f"{HOME}/pickers"),

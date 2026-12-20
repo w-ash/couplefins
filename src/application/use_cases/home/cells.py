@@ -31,7 +31,6 @@ from src.application.use_cases.home.first_view import (
     may_set,
     party_name,
     progress_of,
-    project_key,
     task_key,
 )
 from src.application.use_cases.home.history import STATUS_LABELS, dotted
@@ -178,27 +177,9 @@ class Sheet:
             for i, found in places.items()
         }
         self._projects: dict[UUID, Item | None] = {}
-        self.order: dict[UUID, int] = {}
-        self.depth: dict[UUID, int] = {}
-        self._outline()
-
-    def _outline(self) -> None:
-        """Each item's place in the outline: projects in their order, each followed
-        by its steps by position (none last, then by when they were added), each
-        step's own steps under it."""
-
-        def step_key(item: Item) -> tuple[bool, int, datetime]:
-            return (item.position is None, item.position or 0, item.created_at)
-
-        def walk(item: Item, depth: int) -> None:
-            self.order[item.id] = len(self.order)
-            self.depth[item.id] = depth
-            for kid in sorted(self.read.home.children(item.id), key=step_key):
-                walk(kid, depth + 1)
-
-        projects = [i for i in self.read.items.values() if i.type == "project"]
-        for project in sorted(projects, key=project_key(self.read)):
-            walk(project, 0)
+        outline = read.outline
+        self.order = {item.id: n for n, (item, _) in enumerate(outline)}
+        self.depth = {item.id: depth for item, depth in outline}
 
     def project(self, item: Item) -> Item | None:
         """The project the item is in, or is."""
@@ -307,7 +288,6 @@ class Sheet:
             flags=self.flags(item),
             cells=cells,
             position=item.position,
-            has_children=bool(self.read.home.children(item.id)),
             meta=dotted(
                 self.state_words(item)[0],
                 who.text if who else None,

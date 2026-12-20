@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from datetime import date, datetime
-from typing import Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -21,6 +21,7 @@ from src.domain.entities.home import (
     SettledOutcome,
     SharedWith,
 )
+from src.domain.home_order import OrderGroup, ProjectGroup, StepGroup
 from src.interface.api.schemas.home_export import ChangeFields
 from src.interface.api.schemas.types import Response
 
@@ -145,6 +146,48 @@ class UpdateItemRequest(_Why):
     expect: dict[str, str | None] = {}
 
 
+class ProjectGroupBody(Response):
+    """The projects of one phase and priority; null is no phase, or no priority."""
+
+    kind: Literal["project"]
+    phase_id: UUID | None
+    priority: Priority | None
+
+
+class StepGroupBody(Response):
+    """The items directly under one item."""
+
+    kind: Literal["step"]
+    parent_id: UUID
+
+
+# A group items are ordered in (``home_order``), as the reads send it and a reorder
+# takes it back.
+type OrderGroupBody = Annotated[
+    ProjectGroupBody | StepGroupBody, Field(discriminator="kind")
+]
+
+
+class ReorderRequest(BaseModel):
+    """The group an item goes to, and the item there it goes before or after; with
+    neither, it goes last."""
+
+    group: OrderGroupBody
+    before_id: UUID | None = None
+    after_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def _one_neighbor(self) -> Self:
+        if self.before_id is not None and self.after_id is not None:
+            raise ValueError("Give before_id or after_id, not both")
+        return self
+
+    def order_group(self) -> OrderGroup:
+        if isinstance(self.group, StepGroupBody):
+            return StepGroup(self.group.parent_id)
+        return ProjectGroup(self.group.phase_id, self.group.priority)
+
+
 class MoveItemRequest(_Why):
     type: ItemType
     parent_id: UUID | None = None
@@ -212,8 +255,19 @@ class UpdatePlaceRequest(_Why):
     changes: PlaceFields
 
 
+class WriteResponse(BaseModel):
+    """``change_id``: the change the undo route takes to undo the write; null when the
+    write changed nothing."""
+
+    change_id: UUID | None
+
+
+class UpdateItemResponse(WriteResponse):
+    id: UUID
+
+
 class UndoResponse(BaseModel):
-    """``undone`` False: something the agent set changed since, so nothing was written."""
+    """``undone`` False: something the write set changed since, so nothing was written."""
 
     undone: bool
 
@@ -274,11 +328,3 @@ class HomeSummaryResponse(BaseModel):
             needs_you=len(lines),
             lead=FirstViewLine.from_domain(lines[0]) if lines else None,
         )
-
-
-class UndoDoneResponse(BaseModel):
-    """The item's status after the undo, and whether the undo reopened it (False when it
-    was no longer done)."""
-
-    status: ItemStatus
-    reopened: bool

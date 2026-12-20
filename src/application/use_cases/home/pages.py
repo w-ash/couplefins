@@ -1,5 +1,5 @@
-"""The Home reads each page makes: a list of one kind, the phases outline, Needs you,
-the menu's counts, the Dashboard's summary, and the pickers' choices.
+"""The Home reads each page makes: a list of one kind, Needs you, the menu's counts,
+the Dashboard's summary, and the pickers' choices.
 
 Needs you is four sections of one table, by the first view's rules: To do (the tasks
 that need the reader now, then proposals to answer), To decide (the reader's
@@ -31,7 +31,6 @@ from src.application.use_cases.home.cells import (
     doer_cell,
     due_cell,
     owner_cell,
-    progress_cell,
     project_cell,
     status_cell,
     title_cell,
@@ -49,14 +48,13 @@ from src.application.use_cases.home.first_view import (
 )
 from src.application.use_cases.home.history import read_words, review_words
 from src.application.use_cases.home.lists import (
-    PROJECT_COLUMNS,
     TITLE_MIN,
     decision_spec,
-    key_of,
+    group_key,
     phase_color,
-    phase_group,
+    phase_name,
     priority_groups,
-    project_row,
+    priority_name,
     project_spec,
     status_col,
     task_spec,
@@ -85,19 +83,18 @@ from src.application.use_cases.home.review import (
 )
 from src.application.use_cases.home.table import (
     NO_MATCHES,
-    NONE_VALUE,
     Action,
     Cell,
     Color,
     Column,
     Empty,
-    Group,
     Link,
     ListKind,
     ListParams,
     ListRead,
     More,
     PickerChoice,
+    Placement,
     Row,
     col,
     folded,
@@ -119,6 +116,7 @@ from src.domain.entities.home import (
     Place,
 )
 from src.domain.exceptions import NotFoundError, ValidationError
+from src.domain.home_order import StepGroup
 from src.domain.home_runs import agent_runs, folded_runs
 from src.domain.home_status import tasks_waiting_on
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -259,60 +257,6 @@ async def home_list(
     if kind == "captures":
         return run_list(capture_spec(s), await _handled(uow), params)
     return _list(s, kind, scope, params)
-
-
-# -- The phases outline -----------------------------------------------------------
-
-
-@define(frozen=True, slots=True, kw_only=True)
-class Outline:
-    """The open projects by phase, then priority: the phases and their priorities as
-    nested groups (``Group.parent_key``), and each project a row in its leaf group."""
-
-    columns: tuple[Column, ...]
-    groups: tuple[Group, ...]
-    rows: tuple[Row, ...]
-    empty: Empty
-
-
-async def home_outline(uow: UnitOfWorkProtocol, reader: UUID) -> Outline:
-    s = Sheet(await read_home(uow), reader)
-    read = s.read
-    projects = _in_order(
-        s,
-        [
-            i
-            for i in read.items.values()
-            if i.type == "project" and i.status in UNFINISHED_STATUSES
-        ],
-    )
-    phases = [*read.phases, None]
-    groups: list[Group] = []
-    rows: list[Row] = []
-    for phase in phases:
-        key = key_of(phase.id if phase else None)
-        mine = [p for p in projects if key_of(p.phase_id) == key]
-        nested = priority_groups(phase, nested=True)
-        counts: dict[str, int] = {}
-        for p in mine:
-            leaf = f"{key}/{p.priority or NONE_VALUE}"
-            counts[leaf] = counts.get(leaf, 0) + 1
-            rows.append(project_row(s, p, leaf))
-        groups.append(
-            evolve(
-                phase_group(s, phase, adds=True),
-                count=len(mine),
-                progress=progress_cell(s, *mine).progress,
-            )
-        )
-        groups.extend(evolve(g, count=counts.get(g.key, 0)) for g in nested)
-    order = {g.key: n for n, g in enumerate(groups)}
-    return Outline(
-        columns=PROJECT_COLUMNS,
-        groups=tuple(groups),
-        rows=tuple(sorted(rows, key=lambda r: order[r.group_key])),
-        empty=Empty(title="No open projects"),
-    )
 
 
 # -- Needs you ----------------------------------------------------------------------
@@ -633,15 +577,43 @@ class Pickers:
     phases: tuple[PickerChoice, ...]
     priorities: tuple[PickerChoice, ...]
     items: tuple[PickerChoice, ...]
+    placements: tuple[Placement, ...]
+
+
+def _placements(s: Sheet, projects: Sequence[Item]) -> tuple[Placement, ...]:
+    """The groups "Move to" offers: every phase and priority, for a project, then each
+    of the projects, for a step."""
+    return (
+        *(
+            Placement(
+                value=group_key(group),
+                label=f"{phase_name(phase)} · {priority_name(group.priority)}",
+                kind=group.kind,
+                group=group,
+            )
+            for phase in (*s.read.phases, None)
+            for group in priority_groups(phase)
+        ),
+        *(
+            Placement(
+                value=str(p.id),
+                label=p.title,
+                detail=phase_name(s.phase(p)),
+                kind=StepGroup.kind,
+                group=StepGroup(p.id),
+            )
+            for p in projects
+        ),
+    )
 
 
 async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
     """The choices the Home pickers offer: people, parties with their kind, places,
-    open projects, phases, priorities, and the open items that are not options. A
-    blocker's choices are its record's."""
+    open projects, phases, priorities, the open items that are not options, and the
+    groups an item can be moved to. A blocker's choices are its record's."""
     s = Sheet(await read_home(uow), reader)
     read = s.read
-    live = _in_order(s, [i for i in read.items.values() if i.status != "merged"])
+    projects = [p for p in _of_type(s, "project") if p.status in UNFINISHED_STATUSES]
     return Pickers(
         people=tuple(
             PickerChoice(value=str(p), label=s.name(p), avatar=s.person_avatar(p))
@@ -667,11 +639,7 @@ async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
             )
             for p in sorted(read.places.values(), key=lambda p: p.name.casefold())
         ),
-        projects=tuple(
-            PickerChoice(value=str(p.id), label=p.title)
-            for p in live
-            if p.type == "project" and p.status in UNFINISHED_STATUSES
-        ),
+        projects=tuple(PickerChoice(value=str(p.id), label=p.title) for p in projects),
         phases=tuple(
             PickerChoice(value=str(p.id), label=p.name, color=phase_color(s, p.id))
             for p in read.phases
@@ -680,4 +648,5 @@ async def home_pickers(uow: UnitOfWorkProtocol, reader: UUID) -> Pickers:
             PickerChoice(value=p, label=PRIORITY_LABELS[p]) for p in PRIORITIES
         ),
         items=open_item_choices(s, lambda i: i.type != "option"),
+        placements=_placements(s, projects),
     )

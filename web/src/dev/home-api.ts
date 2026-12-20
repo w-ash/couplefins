@@ -48,6 +48,9 @@ export const house: { nothingNeeded: boolean; empty: string | null } = {
 /** The status each item was set to since the page loaded, by id. */
 const statuses = new Map<string, ItemStatus>();
 
+/** Each status write's item and the status it expected, by the change it answered. */
+const undoable = new Map<string, { id: string; status: ItemStatus }>();
+
 /** The rows of every list read so far, by id, to build a record from. */
 const rows = new Map<string, RowOut>();
 
@@ -163,23 +166,30 @@ function recordAnswer(path: string): Answer | undefined {
 }
 
 /**
- * A write: a status set on an item is kept; an agent change's Undo is undone; every
- * other write succeeds as is.
+ * A write: a status set on an item is kept, and answers a change whose Undo sets the
+ * status the write expected; every other change's Undo is undone; every other write
+ * succeeds as is.
  */
 async function writeAnswer(url: URL, init?: RequestInit): Promise<Response> {
-  const item = url.pathname.match(/\/home\/items\/([^/]+)(\/undo-done)?$/);
-  if (item?.[2]) {
-    statuses.set(item[1], "open");
-    return json(200, { status: "open", reopened: true });
-  }
-  if (/\/home\/changes\/[^/]+\/undo$/.test(url.pathname)) {
+  const undone = url.pathname.match(/\/home\/changes\/([^/]+)\/undo$/);
+  if (undone) {
+    const was = undoable.get(undone[1]);
+    if (was) statuses.set(was.id, was.status);
     return json(200, { undone: true });
   }
+  const item = url.pathname.match(/\/home\/items\/([^/]+)$/);
   if (item && init?.method === "PATCH") {
+    const id = item[1];
     const body = JSON.parse(String(init.body ?? "{}")) as {
       changes?: { status?: ItemStatus };
+      expect?: { status?: ItemStatus };
     };
-    if (body.changes?.status) statuses.set(item[1], body.changes.status);
+    const change_id = `change-${undoable.size}`;
+    if (body.changes?.status) {
+      undoable.set(change_id, { id, status: body.expect?.status ?? "open" });
+      statuses.set(id, body.changes.status);
+    }
+    return json(200, { id, change_id });
   }
   return json(200, "ok");
 }

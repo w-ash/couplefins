@@ -15,7 +15,7 @@ A line says what it waits on ("After: <item>", "Waits on <party>, asked <date>")
 flag names the date that passed and the next step.
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timedelta
 from operator import itemgetter
 from typing import Final
@@ -32,7 +32,6 @@ from src.application.use_cases.home.undo import agent_changes_for
 from src.domain.entities.home import (
     BOTH,
     NOT_RECORDED,
-    PRIORITIES,
     UNFINISHED_STATUSES,
     Capture,
     Change,
@@ -492,26 +491,6 @@ def health_reason(words: Words, project: Item) -> str | None:
     if view.health == "at_risk" and view.forecast and project.target:
         return f"the target is {words.day(project.target)}"
     return None
-
-
-def project_key(read: HomeRead) -> Callable[[Item], tuple[object, ...]]:
-    """Where a project sits among the projects: by phase, then priority, then underway
-    first, then forecast, then title. One with no phase or no priority comes after
-    those with one."""
-    phase_rank = {p.id: n for n, p in enumerate(read.phases)}
-    last = len(phase_rank)
-    state_rank = {"underway": 0, "not_started": 1}
-
-    def key(p: Item) -> tuple[object, ...]:
-        return (
-            phase_rank.get(p.phase_id, last) if p.phase_id else last,
-            PRIORITIES.index(p.priority) if p.priority else len(PRIORITIES),
-            state_rank.get(read.views[p.id].state, 2),
-            read.views[p.id].forecast or date.max,
-            p.title,
-        )
-
-    return key
 
 
 def unchecked_imports(words: Words) -> tuple[int, str] | None:

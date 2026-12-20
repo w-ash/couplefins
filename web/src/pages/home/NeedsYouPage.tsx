@@ -54,6 +54,7 @@ export function needsList(read: NeedsYouResponse): ListResponse {
         folded: false,
         add_label: null,
         add_defaults: {},
+        reorder_group: null,
       }),
     ),
     rows: read.sections.flatMap((s) =>
@@ -62,7 +63,7 @@ export function needsList(read: NeedsYouResponse): ListResponse {
     total: null,
     next_cursor: null,
     controls: { views: [], sorts: [], group_bys: [], filters: [] },
-    is_order: true,
+    reorders: false,
     sorted_words: null,
     empty: read.empty,
   };

@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext } from "react";
-import { undoDone, updateItem } from "@/api/generated/home/home";
+import { undoChange, updateItem } from "@/api/generated/home/home";
 import type { ActionOut, ItemStatus } from "@/api/generated/model";
 import { useUndoableWrite } from "@/hooks/useUndoableWrite";
 import { W } from "@/lib/home-words";
@@ -15,13 +15,12 @@ const WORDS: Record<StatusKey, (title: string) => string> = {
   no: (title) => W["toast.yes_no"](title, false),
 };
 
-/** The history's why for each write and its undo; stored words, not shown here. */
-const WHY: Record<StatusKey | "undo", string> = {
+/** The history's why for each write; stored words, not shown here. */
+const WHY: Record<StatusKey, string> = {
   done: "Marked done on the Home page",
   reopen: "Reopened on the Home page",
   yes: "Said yes on the Home page",
   no: "Said no on the Home page",
-  undo: "Undid a change on the Home page",
 };
 
 /** An action the read sends with the status it sets and the status it expects. */
@@ -43,27 +42,14 @@ export function isStatusAction(action: ActionOut): action is StatusAction {
 /** One status write: the action as sent, on the item `id`, titled `title`. */
 type StatusChange = { action: StatusAction; id: string; title: string };
 
-/** Sends the action's status; its undo sends the reverse write, or Done's undo route. */
+/** Sends the action's status; the change it answers is what its undo names. */
 async function write({ action, id }: StatusChange) {
-  const to = action.defaults.status;
-  const was = action.expect_status;
-  await updateItem(id, {
-    changes: { status: to },
-    expect: { status: was },
+  const { change_id } = await updateItem(id, {
+    changes: { status: action.defaults.status },
+    expect: { status: action.expect_status },
     why: WHY[action.key],
   });
-  const undo =
-    action.key === "done"
-      ? async () => ({ undone: (await undoDone(id)).reopened })
-      : async () => {
-          await updateItem(id, {
-            changes: { status: was },
-            expect: { status: to },
-            why: WHY.undo,
-          });
-          return { undone: true };
-        };
-  return { undo };
+  return change_id ? { undo: () => undoChange(change_id) } : {};
 }
 
 const wordsOf = ({ action, title }: StatusChange) => WORDS[action.key](title);

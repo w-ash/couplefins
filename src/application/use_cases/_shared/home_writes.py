@@ -2,10 +2,12 @@
 
 Every home write goes through here: it records one change per changed field with
 who, why, source, and the value read (rule 8), and, for writes that change the graph, takes the advisory
-lock and runs the loop check (rule 1).
+lock and runs the loop check (rule 1). A write that puts an item in a group, or at a
+place in one, goes through ``place``, which keeps every group numbered from 0 with no
+gap; the items that shift get a new number and no change.
 """
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from types import MappingProxyType
 from typing import Final, cast
@@ -42,6 +44,7 @@ from src.domain.exceptions import (
     ValidationError,
 )
 from src.domain.home_graph import loop_in
+from src.domain.home_order import group_of, members, numbered, placed
 from src.domain.home_tiers import done_refusal, may_move, status_refusal
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
@@ -62,6 +65,8 @@ ITEM_PARTY_FIELDS: Final = (
     "firm_due_set_by_party_id",
 )
 PARTY_PARTY_FIELDS: Final = ("member_of_id", "reach_by_id", "referred_by_id")
+# The fields of an item that a plain update may change and that place it.
+ITEM_ORDER_FIELDS: Final = ("phase_id", "priority", "position")
 
 # Fields a plain update may change. Type and parent move with move_item, merging with
 # merge_items, and a decision's choice with choose_options.
@@ -219,11 +224,15 @@ class ChangeRecorder:
             if name not in {"id", "created_at"}:
                 self.record(kind, record_id, name, old_values.get(name), new)
 
-    async def save(self, uow: UnitOfWorkProtocol) -> None:
-        """Save the changes recorded so far, and start a new list."""
-        if self.changes:
-            await uow.changes.add_batch(self.changes)
-            self.changes = []
+    async def save(self, uow: UnitOfWorkProtocol) -> Change | None:
+        """Save the changes recorded so far, and start a new list. Return the first of
+        them, which an undo of the write names."""
+        if not self.changes:
+            return None
+        first = self.changes[0]
+        await uow.changes.add_batch(self.changes)
+        self.changes = []
+        return first
 
 
 def _fields(record: object) -> dict[str, object]:
@@ -305,6 +314,7 @@ async def insert_item(
 ) -> Item:
     """Save a new item with a new ref, under every rule, and record a change per field
     set. The caller saves the changes and commits."""
+    await lock_order(uow)
     check_updatable(command.fields)
     check_status_move(command.type, None, command.status)
     await check_item_parent(uow, command.type, command.parent_id, command.status)
@@ -324,8 +334,44 @@ async def insert_item(
     )
     await require_references(uow, item)
     await check_parties_live(uow, parties_named(item, ITEM_PARTY_FIELDS))
-    saved = await uow.items.save(item)
+    saved = await place(uow, None, item, command.fields)
     recorder.record_entity(ITEM, None, saved, saved.id)
+    return saved
+
+
+async def lock_order(uow: UnitOfWorkProtocol) -> None:
+    """Take the party names' lock, then the graph's, until the transaction ends. A write
+    that places an item, moves it, or merges it takes them before it reads or locks an
+    item: such writes run one at a time, and none waits for a party merge with a row
+    locked."""
+    await uow.parties.lock_names()
+    await uow.items.lock_graph()
+
+
+async def place(
+    uow: UnitOfWorkProtocol, before: Item | None, item: Item, named: Container[str]
+) -> Item:
+    """Save the item at its place in its group, under ``lock_order``, and number the
+    items that shift in that group and in the one it left.
+
+    ``before`` is the item as stored, None for a new one, and ``named`` the fields the
+    write names. With ``position`` among them, the item goes to that place (None, or one
+    past the end, is last). Else it stays where it is, or goes last in a new group.
+    """
+    group = group_of(item)
+    left = group_of(before) if before else None
+    stored = await uow.items.list_all()
+    order = members(group, stored)
+    if "position" in named or left != group:
+        order = placed(order, item.id, item.position if "position" in named else None)
+    orders = [order]
+    if left is not None and left != group:
+        orders.append([i for i in members(left, stored) if i != item.id])
+    saved = await uow.items.save(evolve(item, position=order.index(item.id)))
+    positions = {i.id: i.position for i in stored} | {item.id: saved.position}
+    shifted = {i: n for o in orders for i, n in numbered(o, positions).items()}
+    if shifted:
+        await uow.items.set_positions(shifted)
     return saved
 
 
@@ -485,8 +531,28 @@ async def apply_item_changes(
     await require_references(uow, updated)
     named = [f for f in ITEM_PARTY_FIELDS if f in changes]
     await check_parties_live(uow, parties_named(updated, named))
-    saved = await uow.items.save(updated)
-    for name in changes:
+    saved = (
+        await place(uow, item, updated, changes)
+        if changes.keys() & set(ITEM_ORDER_FIELDS)
+        else await uow.items.save(updated)
+    )
+    record_fields(recorder, item, saved, changes, expect, reverses)
+    return saved
+
+
+def record_fields(
+    recorder: ChangeRecorder,
+    item: Item,
+    saved: Item,
+    names: Iterable[str],
+    expect: Mapping[str, str | None] = MappingProxyType({}),
+    reverses: Mapping[str, UUID] = MappingProxyType({}),
+) -> None:
+    """Record the change of each named field from ``item`` to ``saved``, and of its
+    position. An item in a new group gets a position change even when the number is the
+    same, so that an undo knows its old place."""
+    regrouped = group_of(item) != group_of(saved)
+    for name in dict.fromkeys((*names, "position")):
         recorder.record(
             ITEM,
             item.id,
@@ -495,5 +561,5 @@ async def apply_item_changes(
             field_value(saved, name),
             value_read=expect.get(name),
             reverses=reverses.get(name),
+            force=regrouped and name == "position",
         )
-    return saved

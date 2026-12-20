@@ -58,4 +58,7 @@ async def test_a_migrations_change_reads_as_the_apps_and_offers_no_undo() -> Non
         assert str(change.id) not in str(review)
         undo = await client.post(f"/api/v1/home/changes/{change.id}/undo", auth=w.auth)
         assert undo.status_code == 422, undo.text
-        assert "Only an agent's applied change can be undone" in undo.text
+        assert (
+            "Only an agent's applied change, or your own to an item, can be undone"
+            in undo.text
+        )

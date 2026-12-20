@@ -5,9 +5,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PickerChoiceOut } from './pickerChoiceOut.ts';
+import type { PlacementOut } from './placementOut.ts';
 
 /**
- * ``items``: the open items that are not options, in Home order.
+ * ``items``: the open items that are not options, in Home order. ``placements``:
+ * each phase and priority (kind ``project``), and each open project (kind ``step``),
+ * the groups a project or a step can be moved to.
  */
 export interface PickersResponse {
   people: PickerChoiceOut[];
@@ -17,4 +20,5 @@ export interface PickersResponse {
   phases: PickerChoiceOut[];
   priorities: PickerChoiceOut[];
   items: PickerChoiceOut[];
+  placements: PlacementOut[];
 }
