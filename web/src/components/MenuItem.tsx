@@ -19,6 +19,7 @@ function typingNearby(item: HTMLElement): boolean {
  * One choice in a `ResponsivePopover` menu. Choosing it closes the menu, then runs
  * `onSelect`. A mouse moves focus, so one highlight follows pointer and keyboard, and
  * leaving the item leaves none highlighted.
+ * With `keepOpen` the menu stays, for a choice that changes what its surface shows.
  * A radio item shows a check in its 16 px slot while `checked`. A disabled item keeps
  * focus.
  */
@@ -27,12 +28,14 @@ export function MenuItem({
   onSelect,
   checked,
   disabled = false,
+  keepOpen = false,
 }: {
   children: ReactNode;
   onSelect: () => void;
   /** Makes the item a `menuitemradio`, checked or not. */
   checked?: boolean;
   disabled?: boolean;
+  keepOpen?: boolean;
 }) {
   const popover = usePopover();
   const radio = checked !== undefined;
@@ -54,7 +57,7 @@ export function MenuItem({
       }}
       onClick={() => {
         if (disabled) return;
-        popover?.close();
+        if (!keepOpen) popover?.close();
         onSelect();
       }}
       className={cn(

@@ -167,8 +167,8 @@ export function HomeList({
     busy,
     onAdd:
       adds &&
-      ((group: GroupOut | null) =>
-        setOpened({ action: addAction(adds, group), row: null })),
+      ((group: GroupOut | null, type?: "task") =>
+        setOpened({ action: addAction(type ?? adds, group), row: null })),
     addType: adds && W["shell.add_type"][adds],
     emptyIcon,
     onLoadMore: list.loadMore,

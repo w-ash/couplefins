@@ -8,7 +8,7 @@ const LOOK = {
   24: { circle: "size-6", check: "size-4" },
 } as const;
 
-/** The button around the circle: a slot just larger than it, or a 44 px touch target. */
+/** The box around the circle: a slot just larger than it, or a 44 px touch target. */
 const HIT = {
   slot: { 18: "size-6", 24: "size-7" },
   touch: { 18: "size-11", 24: "size-11" },
@@ -47,10 +47,16 @@ export function DoneCircle({
     look.circle,
     done ? "border-primary bg-primary" : "border-muted-foreground",
   );
+  const box = cn(
+    "inline-flex shrink-0 items-center justify-center rounded-full",
+    HIT[hit][size],
+  );
   if (!toggle) {
-    // A dashed border under 2 px draws as 1 px.
     return (
-      <span aria-hidden className={cn(circle, "border-2 border-dashed")} />
+      <span aria-hidden className={box}>
+        {/* A dashed border under 2 px draws as 1 px. */}
+        <span className={cn(circle, "border-2 border-dashed")} />
+      </span>
     );
   }
   return (
@@ -59,11 +65,7 @@ export function DoneCircle({
       aria-label={W["row.action_name"](toggle.label, title)}
       aria-busy={pending || undefined}
       onClick={toggle.run}
-      className={cn(
-        "group inline-flex shrink-0 items-center justify-center rounded-full",
-        HIT[hit][size],
-        pending && "cursor-progress",
-      )}
+      className={cn("group", box, pending && "cursor-progress")}
     >
       <span
         className={cn(

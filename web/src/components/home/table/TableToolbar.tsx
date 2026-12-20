@@ -297,7 +297,7 @@ function GroupMenu({
 }) {
   const view = read?.controls.views.find((v) => v.key === read.view);
   const [, setGroup] = useSearchParam("group", view?.group ?? "");
-  const { setFolded } = useTableLayout(kind);
+  const { setFolded, setExpanded } = useTableLayout(kind);
   return (
     <ResponsivePopover
       role="menu"
@@ -314,6 +314,7 @@ function GroupMenu({
       {() => {
         if (!read) return null;
         const top = read.groups.filter((g) => !g.parent_key);
+        const withSteps = read.rows.filter((r) => r.has_children);
         return (
           <>
             {read.controls.group_bys.map((g) => (
@@ -332,6 +333,18 @@ function GroupMenu({
             <MenuItem onSelect={() => setFolded(read.group, top, false)}>
               {W["group.unfold_all"]}
             </MenuItem>
+            {withSteps.length > 0 && (
+              <>
+                <MenuItem
+                  onSelect={() => setExpanded(withSteps.map((r) => r.id))}
+                >
+                  {W["group.show_steps"]}
+                </MenuItem>
+                <MenuItem onSelect={() => setExpanded([])}>
+                  {W["group.hide_steps"]}
+                </MenuItem>
+              </>
+            )}
           </>
         );
       }}

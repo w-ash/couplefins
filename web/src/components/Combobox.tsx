@@ -28,8 +28,16 @@ interface ComboboxProps {
   placeholder?: string;
   disabled?: boolean;
   allowCreate?: boolean;
+  /** The list is part of the surface around it, and stays open. */
+  inline?: boolean;
   className?: string;
 }
+
+/** Where the list, or the words in its place, shows: over the page, or inline. */
+const FLOATING =
+  "absolute left-0 top-full z-50 mt-1.5 max-h-60 w-full rounded-lg border border-border bg-popover shadow-lg";
+/** Of one height, so nothing around it moves as the choices load or narrow. */
+const INLINE = "mt-1 h-60";
 
 function optionClass(highlighted: boolean): string {
   return cn(
@@ -85,9 +93,11 @@ export function Combobox({
   placeholder,
   disabled = false,
   allowCreate = true,
+  inline = false,
   className,
 }: ComboboxProps) {
-  const [open, setOpen] = useState(false);
+  const [opened, setOpen] = useState(false);
+  const open = inline || opened;
   const [query, setQuery] = useState("");
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [focusedChipIndex, setFocusedChipIndex] = useState(-1);
@@ -120,10 +130,11 @@ export function Combobox({
 
   // Filter options
   const filtered = useMemo(() => {
-    const q = query.toLowerCase();
+    const words = query.toLowerCase().split(/\s+/);
     return options.filter((o) => {
       if (mode === "multi" && selectedSet.has(o.value)) return false;
-      return !q || o.label.toLowerCase().includes(q);
+      const label = o.label.toLowerCase();
+      return words.every((word) => label.includes(word));
     });
   }, [options, query, mode, selectedSet]);
 
@@ -299,7 +310,8 @@ export function Combobox({
         }
         // Otherwise let Enter propagate to the parent (form save)
       } else if (e.key === "Escape") {
-        if (open) {
+        // An inline list closes with the surface around it.
+        if (open && !inline) {
           e.preventDefault();
           e.stopPropagation();
           closeDropdown();
@@ -320,6 +332,7 @@ export function Combobox({
     [
       mode,
       open,
+      inline,
       query,
       value,
       focusedChipIndex,
@@ -421,7 +434,10 @@ export function Combobox({
           ref={listboxRef}
           id={listboxId}
           role="listbox"
-          className="absolute left-0 top-full z-50 mt-1.5 max-h-60 w-full overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg"
+          className={cn(
+            inline ? INLINE : cn(FLOATING, "p-1"),
+            "overflow-y-auto",
+          )}
         >
           {groups.map((group) => {
             const header = group.name ? (
@@ -487,9 +503,15 @@ export function Combobox({
         </div>
       )}
 
-      {open && totalItems === 0 && query && (
-        <div className="absolute left-0 top-full z-50 mt-1.5 w-full rounded-lg border border-border bg-popover px-3 py-2 text-sm text-muted-foreground shadow-lg">
-          {W["edit.no_match"]}
+      {open && totalItems === 0 && (query || inline) && (
+        <div
+          className={cn(
+            inline ? INLINE : FLOATING,
+            "px-3 py-2 text-sm text-muted-foreground",
+          )}
+        >
+          {/* An inline list's place waits, with no words, for its first options. */}
+          {(!inline || options.length > 0) && W["edit.no_match"]}
         </div>
       )}
     </div>

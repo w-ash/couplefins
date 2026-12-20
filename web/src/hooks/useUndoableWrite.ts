@@ -35,7 +35,7 @@ export async function undoWords(
  * Undo, so the toast and the new content show together. Undo does the same through the
  * write's `undo`. A refused write shows the server's words with no Undo. A second run for a
  * record while one is sent for it does nothing; a run for another record is sent. `sending`
- * holds the values being sent, each until its refetch lands.
+ * holds the values being sent or undone, each until its refetch lands.
  */
 export function useUndoableWrite<V>({
   write,
@@ -61,34 +61,44 @@ export function useUndoableWrite<V>({
       const id = record(v);
       if (busy.current.has(id)) return;
       busy.current.add(id);
-      setSending((all) => [...all, v]);
-      try {
-        const { undo, words: said } = await write(v);
-        await invalidate();
-        if (said) {
-          toast(said);
-          return;
+      /** Runs `work` with `v` among the values being sent. */
+      const sent = async <T>(work: () => Promise<T>): Promise<T> => {
+        setSending((all) => [...all, v]);
+        try {
+          return await work();
+        } finally {
+          setSending((all) => all.filter((other) => other !== v));
         }
-        if (!undo) return;
-        const about = subject(v);
-        toast(
-          words(v),
-          async () => {
-            try {
-              return await undoWords(undo, about);
-            } finally {
-              await invalidate();
-            }
-          },
-          about,
-        );
-      } catch (error) {
-        await invalidate();
-        toast(W["toast.refused"](subject(v), errorText(error, "") || null));
-      } finally {
-        busy.current.delete(id);
-        setSending((all) => all.filter((sent) => sent !== v));
-      }
+      };
+      await sent(async () => {
+        try {
+          const { undo, words: said } = await write(v);
+          await invalidate();
+          if (said) {
+            toast(said);
+            return;
+          }
+          if (!undo) return;
+          const about = subject(v);
+          toast(
+            words(v),
+            () =>
+              sent(async () => {
+                try {
+                  return await undoWords(undo, about);
+                } finally {
+                  await invalidate();
+                }
+              }),
+            about,
+          );
+        } catch (error) {
+          await invalidate();
+          toast(W["toast.refused"](subject(v), errorText(error, "") || null));
+        } finally {
+          busy.current.delete(id);
+        }
+      });
     },
     [invalidate, record, subject, toast, words, write],
   );

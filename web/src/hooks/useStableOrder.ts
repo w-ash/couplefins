@@ -1,15 +1,17 @@
 import { useState } from "react";
-import { W } from "@/lib/home-words";
-
-/** The label of the button that applies the server's order. */
-export const SORT_AGAIN = W["sort_again.button"];
 
 interface Held {
   key: string;
-  /** Every id shown since the last reset, in the order shown. */
+  /** Every id shown or placed since the last reset, in the order shown. */
   ids: string[];
-  /** The group each id was first shown in. */
-  groups: Map<string, string>;
+  /** The group each id is shown in. */
+  groups: ReadonlyMap<string, string>;
+}
+
+/** Where a row is put: in a group, before one of its rows, else last. */
+export interface Place {
+  group: string;
+  beforeId?: string;
 }
 
 /** `held` with the ids it lacks after it, in the server's order; `held` itself when it has them all. */
@@ -19,6 +21,30 @@ function withNew(held: string[], ids: string[]): string[] {
   return added.length ? [...held, ...added] : held;
 }
 
+function withPlaced(held: Held, rowId: string, to: Place): Held {
+  const ids = held.ids.filter((id) => id !== rowId);
+  const before = ids.indexOf(to.beforeId ?? "");
+  const end = ids.reduce(
+    (at, id, i) => (held.groups.get(id) === to.group ? i + 1 : at),
+    0,
+  );
+  ids.splice(before < 0 ? end : before, 0, rowId);
+  return { ...held, ids, groups: new Map(held.groups).set(rowId, to.group) };
+}
+
+/** Each id's group and the id before it there, as one key. */
+function spots(ids: string[], groupOf: (id: string) => string) {
+  const last = new Map<string, string>();
+  return new Map(
+    ids.map((id) => {
+      const group = groupOf(id);
+      const spot = `${group}\n${last.get(group) ?? ""}`;
+      last.set(group, id);
+      return [id, spot];
+    }),
+  );
+}
+
 const NO_GROUP = () => "";
 
 /**
@@ -26,8 +52,9 @@ const NO_GROUP = () => "";
  * keeps its place and the group it was first shown in, and shows its new data there; a
  * row that leaves the server's rows leaves the screen, and takes its old place if it
  * comes back. New rows, from a next page or a live change, go after the held rows in
- * the server's order. `sortAgain` applies the server's order, and so does a change of
- * `resetKey` (the page's subject).
+ * the server's order. `place` puts a row elsewhere at once, and one the server has not
+ * sent yet takes that place when it comes. A change of `resetKey` applies the server's
+ * order.
  */
 export function useStableOrder<T>(
   rows: readonly T[],
@@ -48,16 +75,14 @@ export function useStableOrder<T>(
   groupOf: (rowId: string) => string;
   /** The server orders or groups the rows otherwise. */
   stale: boolean;
-  sortAgain: () => void;
+  place: (rowId: string, to: Place) => void;
 } {
   const ids = rows.map(id);
-  const fresh = (): Held => ({
-    key: resetKey,
-    ids,
-    groups: new Map(rows.map((row, i) => [ids[i], group(row)])),
-  });
-  const [state, setState] = useState(fresh);
-  let held = state.key === resetKey ? state : fresh();
+  const [state, setState] = useState<Held | null>(null);
+  let held =
+    state?.key === resetKey
+      ? state
+      : { key: resetKey, ids: [], groups: new Map<string, string>() };
   const order = withNew(held.ids, ids);
   if (order !== held.ids) {
     const groups = new Map(held.groups);
@@ -71,12 +96,12 @@ export function useStableOrder<T>(
   const byId = new Map(rows.map((row, i) => [ids[i], row]));
   const shown = held.ids.filter((h) => byId.has(h));
   const groupOf = (rowId: string) => held.groups.get(rowId) ?? "";
+  const here = spots(shown, groupOf);
+  const there = spots(ids, (rowId) => group(byId.get(rowId) as T));
   return {
     rows: shown.map((h) => byId.get(h) as T),
     groupOf,
-    stale: shown.some(
-      (h, i) => h !== ids[i] || groupOf(h) !== group(byId.get(h) as T),
-    ),
-    sortAgain: () => setState(fresh()),
+    stale: shown.some((h) => here.get(h) !== there.get(h)),
+    place: (rowId, to) => setState((s) => s && withPlaced(s, rowId, to)),
   };
 }

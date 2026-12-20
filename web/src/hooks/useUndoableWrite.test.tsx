@@ -123,6 +123,23 @@ describe("useUndoableWrite", () => {
     expect(status).toHaveTextContent("Pour the pad: undone");
   });
 
+  it("holds the value among those being sent while it is undone", async () => {
+    let finish: () => void = () => {};
+    setup(async () => ({
+      undo: () =>
+        new Promise((done) => {
+          finish = () => done({ undone: true });
+        }),
+    }));
+    const button = screen.getByRole("button", { name: "Done" });
+    await run();
+    expect(button).toHaveAttribute("aria-busy", "false");
+    await undo();
+    expect(button).toHaveAttribute("aria-busy", "true");
+    await act(async () => finish());
+    expect(button).toHaveAttribute("aria-busy", "false");
+  });
+
   it("sends one write for two presses while the first is sent", async () => {
     let sent = 0;
     let finish: (value: Undoable) => void = () => {};

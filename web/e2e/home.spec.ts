@@ -30,14 +30,17 @@ import {
   groupHeader,
   homeRow,
   login,
+  moveOver,
   openRow,
   personId,
   post,
   recordPanel,
+  rowTitles,
   sendCapture,
   setupCouple,
   shoot,
   signedIn,
+  startDrag,
   toast,
   tokenSecret,
 } from "./helpers";
@@ -479,6 +482,67 @@ for (const vp of DESKTOP) {
       await expect(homeRow(page, screws)).toHaveCount(0);
       await done.click();
       await expect(homeRow(page, screws)).toBeVisible();
+    });
+
+    test("a dragged project and step keep their place after a reload, and an agent reads the same order", async () => {
+      const { alice, aliceId, anon } = people;
+      const item = (title: string, parent_id?: string) =>
+        post(alice, "/home/items", {
+          ...WHY,
+          type: parent_id ? "task" : "project",
+          title: t(title),
+          parent_id,
+          fields: parent_id
+            ? undefined
+            : { owner_person_id: aliceId, priority: "must" },
+        });
+      const first = await item("Queue first");
+      await item("Queue second");
+      for (const n of [1, 2, 3]) await item(`Queue step ${n}`, first);
+      await page.goto("/home/projects");
+      const row = (title: string) => homeRow(page, t(title));
+      await page
+        .getByRole("button", { name: `Steps: ${t("Queue first")}` })
+        .click();
+      await expect(row("Queue step 3")).toBeVisible();
+      await row("Queue step 2").evaluate((el) =>
+        el.scrollIntoView({ block: "center" }),
+      );
+      const shown = async () =>
+        (await rowTitles(page)).filter(
+          (title) => title?.startsWith("Queue") && title.includes(vp.name),
+        );
+
+      await startDrag(page, row("Queue step 3"));
+      await moveOver(page, row("Queue step 1"), "upper");
+      await page.mouse.up();
+      await expect(toast(page, `${t("Queue step 3")}: moved`)).toBeVisible();
+      await startDrag(page, row("Queue second"));
+      await moveOver(page, row("Queue first"), "upper");
+      await page.mouse.up();
+      await expect(toast(page, `${t("Queue second")}: moved`)).toBeVisible();
+
+      const order = [
+        "Queue second",
+        "Queue first",
+        "Queue step 3",
+        "Queue step 1",
+        "Queue step 2",
+      ].map(t);
+      await expect.poll(shown).toEqual(order);
+      await page.reload();
+      await expect.poll(shown).toEqual(order);
+
+      const secret = await tokenSecret(alice, "agent-write", aliceId);
+      const read = await agentTool<{ items: { title: string }[] }>(
+        anon,
+        secret,
+        "search_items",
+        { query: "Queue" },
+      );
+      expect(
+        read.items.map((i) => i.title).filter((x) => x.includes(vp.name)),
+      ).toEqual(order);
     });
 
     test("a decision chosen reads Decided", async () => {

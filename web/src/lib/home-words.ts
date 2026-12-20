@@ -18,8 +18,25 @@ export const W = {
   "form.title": "Title",
   "group.fold_all": "Fold all",
   "group.fold_name": (label: string, count: number) => `${label}, ${count}`,
+  "group.hide_steps": "Hide all steps",
   "group.now": "Now",
+  "group.show_steps": "Show all steps",
   "group.unfold_all": "Unfold all",
+  "move.after": (title: string) => `After ${title}`,
+  "move.before": (title: string) => `Before ${title}`,
+  "move.down": "Move down",
+  "move.down_key": (mac: boolean) => (mac ? "⌥↓" : "Alt+↓"),
+  /** A row already at its group's edge; `project` when the keys stop at one project's. */
+  "move.edge": (up: boolean, project?: string) =>
+    `${up ? "First" : "Last"}${project ? ` in ${project}` : ""}`,
+  "move.folded": (up: boolean) => `Group ${up ? "above" : "below"} folded`,
+  "move.grip_name": (title: string) => `Move ${title}`,
+  "move.grip_tip": "Move",
+  "move.into_group": (phase: string, priority: string) =>
+    `${phase} · ${priority}`,
+  "move.to": "Move to…",
+  "move.up": "Move up",
+  "move.up_key": (mac: boolean) => (mac ? "⌥↑" : "Alt+↑"),
   "nav.agent_changes": "Agent changes",
   "nav.captures": "Inbox",
   "nav.count_name": (label: string, count: number) => `${label}, ${count}`,
@@ -36,6 +53,8 @@ export const W = {
   "phone.also": "Also",
   "phone.more_sheet_name": "More pages",
   "phone.more_tab": "More",
+  "picker.name": (title: string) => `Move ${title} to`,
+  "picker.none": "No other project",
   "popover.close_name": "Close",
   "record.back_name": (title: string) => `Back to ${title}`,
   "record.close_name": "Close details",
@@ -60,9 +79,21 @@ export const W = {
   "record.show_less": "Show less",
   "record.show_more": "Show more",
   "row.action_name": (label: string, object: string) => `${label}: ${object}`,
+  "row.steps_name": (title: string) => `Steps: ${title}`,
   "rows.comfortable": "Comfortable",
   "rows.compact": "Compact",
+  "say.cannot": (title: string) => `${title}: cannot move`,
+  "say.crossed": (title: string, up: boolean, group: string) =>
+    `${title}: ${up ? "last" : "first"} in ${group}`,
+  "say.drag_cancel": (title: string) => `${title}: not moved`,
+  "say.drag_start": (title: string) => `Moving ${title}. Escape cancels.`,
+  "say.edge": (title: string, up: boolean, project?: string) =>
+    `${title}: ${up ? "first" : "last"}${project ? ` in ${project}` : ""}`,
+  "say.folded": (title: string, up: boolean, group: string) =>
+    `${title}: ${up ? "first" : "last"} in ${group}; next group folded`,
   "say.loaded": "More rows loaded",
+  "say.moved": (title: string, up: boolean, other: string) =>
+    `${title}: ${up ? "before" : "after"} ${other}`,
   "say.order_changed": "Order changed",
   "say.rows": (total: number) => `${total} rows`,
   "say.sorted_again": "Sorted",
@@ -103,6 +134,9 @@ export const W = {
   "toast.done": (title: string) => `${title}: done`,
   "toast.filed": (text: string) => `${text}: filed`,
   "toast.hint": (mac: boolean) => `Press ${mac ? "⌘Z" : "Ctrl+Z"} to undo.`,
+  "toast.moved": (title: string) => `${title}: moved`,
+  /** The new group in words: a phase and priority, or a project. */
+  "toast.moved_group": (title: string, group: string) => `${title}: ${group}`,
   "toast.refused": (title: string, message: string | null) =>
     `${title}: ${message ?? "not saved"}`,
   "toast.reopened": (title: string) => `${title}: reopened`,

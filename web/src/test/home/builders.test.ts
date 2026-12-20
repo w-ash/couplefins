@@ -110,11 +110,45 @@ describe("the fixture's Tasks read, true to the server", () => {
     );
   });
 
-  it("says Sorted by only for a sort that is not the view's, and nothing for a grouping", () => {
-    expect(listRead("tasks", { sort: "due" }).sorted_words).toBe(
-      "Sorted by Due",
-    );
-    expect(listRead("tasks", { group: "status" }).sorted_words).toBeNull();
+  it("says what it sorts or groups by when that is not the view's, and then drags no row, as the server does", () => {
+    const drags = (read: typeof house) => read.rows.some((r) => r.can_drag);
+    expect(house.sorted_words).toBeNull();
+    expect(drags(house)).toBe(true);
+    for (const [options, words] of [
+      [{ sort: "due" }, "Sorted by Due"],
+      [{ group: "status" }, "Grouped by Status"],
+    ] as const) {
+      const read = listRead("tasks", options);
+      expect(read.sorted_words).toBe(words);
+      expect(read.reorders).toBe(true);
+      expect(drags(read)).toBe(false);
+    }
+    // By date has no order of its own.
+    const dated = listRead("tasks", { view: "by_date" });
+    expect([dated.reorders, dated.sorted_words]).toEqual([false, null]);
+  });
+
+  it("nests every priority under its phase, and a settled step has no order group", () => {
+    const { groups, rows } = listRead("projects");
+    const top = groups.filter((g) => !g.parent_key);
+    for (const phase of top) {
+      const under = groups.filter((g) => g.parent_key === phase.key);
+      expect(under.map((g) => g.label)).toEqual([
+        "Must",
+        "Should",
+        "Could",
+        "Won't",
+        "No priority",
+      ]);
+      expect(under.reduce((n, g) => n + g.count, 0)).toBe(phase.count);
+      expect(phase.reorder_group).toBeNull();
+    }
+    for (const row of rows) {
+      expect(
+        groups.find((g) => g.key === row.group_key)?.reorder_group,
+      ).toEqual(row.reorder_group);
+    }
+    expect(rowOf("Get three roof quotes")?.reorder_group).toBeNull();
   });
 
   it("sorts every row by the sort, then by group, those with no value last", () => {

@@ -33,13 +33,16 @@ import {
   groupHeader,
   homeRow,
   login,
+  moveOver,
   openRow,
   personId,
   post,
   recordPanel,
+  rowTitles,
   sendCapture,
   setupCouple,
   signedIn,
+  startDrag,
   toast,
   tokenSecret,
 } from "./helpers";
@@ -63,6 +66,8 @@ const option = (n: number) => t(`Paint option ${pad(n)}`);
 interface Seeded {
   alice: APIRequestContext;
   bob: APIRequestContext;
+  /** The project of the tasks. */
+  big: string;
   /** Task ids, by number. */
   tasks: Map<number, string>;
   decision: string;
@@ -164,7 +169,7 @@ async function seed(): Promise<Seeded> {
   for (let n = 1; n <= MANY; n++) {
     await item({ type: "option", title: option(n), parent_id: decision });
   }
-  return { alice, bob: await login("Bob"), tasks, decision };
+  return { alice, bob: await login("Bob"), big, tasks, decision };
 }
 
 test.beforeAll(async () => {
@@ -280,6 +285,103 @@ test.describe("Home writes in place", () => {
         await expect(homeRow(page, task(31))).toBeVisible();
       },
     });
+  });
+
+  test("a drag two slots down, and its Undo from the toast and by the keyboard", async () => {
+    await openDeep("/home/tasks", task(20), task(30));
+    const held = await fixed(homeRow(page, task(28)));
+    const order = async () => {
+      const all = await rowTitles(page);
+      return all.slice(all.indexOf(task(29)) + 1, all.indexOf(task(33)));
+    };
+    const was = [task(30), task(31), task(32)];
+    const now = [task(31), task(32), task(30)];
+    const drag = {
+      act: async () => {
+        await startDrag(page, homeRow(page, task(30)));
+        await moveOver(page, homeRow(page, task(32)), "lower");
+        await page.mouse.up();
+        // The row is there before the server answers.
+        expect(await order()).toEqual(now);
+      },
+      done: async () => {
+        await expect(toast(page, `${task(30)}: moved`)).toBeVisible();
+        expect(await order()).toEqual(now);
+      },
+    };
+    const undone = async () => {
+      await expect(toast(page, `${task(30)}: undone`)).toBeVisible();
+      await expect.poll(order).toEqual(was);
+      await expect(
+        page.getByRole("button", { name: "Sort again" }),
+      ).toHaveCount(0);
+    };
+
+    await inPlace("Drag", held, "kept", drag);
+    await inPlace("Undo a drag from the toast", held, "own", {
+      act: () =>
+        page.getByRole("button", { name: "Undo", exact: true }).click(),
+      done: undone,
+    });
+    await inPlace("Drag again", held, "kept", drag);
+    await inPlace("Undo a drag by the keyboard", held, "kept", {
+      act: () => page.keyboard.press("ControlOrMeta+z"),
+      done: undone,
+    });
+  });
+
+  test("two Alt+Down presses, as one move", async () => {
+    await openDeep("/home/tasks", task(20), task(30));
+    const held = await fixed(homeRow(page, task(28)));
+    const link = homeRow(page, task(30)).getByRole("link");
+    await link.focus();
+    await inPlace("Alt+Down twice", held, "kept", {
+      act: async () => {
+        await page.keyboard.press("Alt+ArrowDown");
+        await page.keyboard.press("Alt+ArrowDown");
+      },
+      done: async () => {
+        await expect(toast(page, `${task(30)}: moved`)).toBeVisible();
+        const all = await rowTitles(page);
+        expect(all.slice(all.indexOf(task(31)), all.indexOf(task(33)))).toEqual(
+          [task(31), task(32), task(30)],
+        );
+      },
+    });
+    await expect(link).toBeFocused();
+    // One Undo takes both back.
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(toast(page, `${task(30)}: undone`)).toBeVisible();
+    const all = await rowTitles(page);
+    expect(all.indexOf(task(30))).toBe(all.indexOf(task(29)) + 1);
+  });
+
+  test("Bob's move reaches Alice's open list in place, and Sort again takes it", async () => {
+    await openDeep("/home/tasks", task(20), task(30));
+    const held = await fixed(homeRow(page, task(28)));
+    const before = await rowTitles(page);
+    const again = page.getByRole("button", { name: "Sort again" });
+    await homeRow(page, task(28)).getByRole("link").focus();
+    await inPlace("Bob's move", held, "kept", {
+      act: async () => {
+        await post(data.bob, `/home/items/${data.tasks.get(32)}/reorder`, {
+          group: { kind: "step", parent_id: data.big },
+          before_id: data.tasks.get(30),
+        });
+      },
+      done: () => expect(again).toBeVisible(),
+    });
+    expect(await rowTitles(page)).toEqual(before);
+    await inPlace("Sort again", held, "own", {
+      act: () => again.click(),
+      done: () => expect(again).toHaveCount(0),
+    });
+    const all = await rowTitles(page);
+    expect(all.slice(all.indexOf(task(29)), all.indexOf(task(31)))).toEqual([
+      task(29),
+      task(32),
+      task(30),
+    ]);
   });
 
   test("Reopen on Done", async () => {

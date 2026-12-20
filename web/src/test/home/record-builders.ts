@@ -283,7 +283,7 @@ export function taskRecord(over: Partial<RecordResponse> = {}): RecordResponse {
       field("expect_by", "Expected", text("Dec 16")),
       field("lead_time", "Lead time", text("14 days")),
       field("project", "Project", text("Roof", { link: link.project })),
-      field("phase", "Phase", text("Before move-in", { link: link.phase })),
+      field("phase", "Phase", text("Move-in", { link: link.phase })),
       field("changed", "Changed", text("Dec 12", { detail: "Bob" })),
     ],
     notes:
@@ -405,7 +405,7 @@ export function decisionRecord(
       field("decide_by", "Due", text("Dec 20")),
       field("waiting_work", "Tasks waiting", text("2", { value: 2 })),
       field("project", "Project", text("Roof", { link: link.project })),
-      field("phase", "Phase", text("Before move-in", { link: link.phase })),
+      field("phase", "Phase", text("Move-in", { link: link.phase })),
       field("changed", "Changed", text("Dec 10", { detail: "Alice" })),
     ],
     lists: [
@@ -544,7 +544,7 @@ export function projectRecord(
     ],
     fields: [
       field("owner", "Who", text("Bob", { avatar: bob })),
-      field("phase", "Phase", text("Before move-in", { link: link.phase })),
+      field("phase", "Phase", text("Move-in", { link: link.phase })),
       field("priority", "Priority", text("Must")),
       field("target", "Due", text("Feb 20")),
       field("progress", "Progress", {
@@ -731,7 +731,7 @@ export function phaseRecord(
     id: IDS.phase,
     kind: "phases",
     type: "phase",
-    title: "Before move-in",
+    title: "Move-in",
     crumbs: [],
     status: text("Now", { tone: "primary" }),
     color: "chart-1",

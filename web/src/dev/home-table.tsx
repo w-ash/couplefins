@@ -14,7 +14,7 @@ import {
   useState,
 } from "react";
 import { useSearchParams } from "react-router";
-import type { ListResponse } from "@/api/generated/model";
+import type { ListResponse, RowOut } from "@/api/generated/model";
 import { ROW_TITLES, rowTitle } from "@/components/home/table/cells";
 import { HomeTable } from "@/components/home/table/HomeTable";
 import { TableToolbar } from "@/components/home/table/TableToolbar";
@@ -280,11 +280,22 @@ const tasks = (pick: (t: TaskSpec) => TaskSpec | null) =>
   HOUSE_TASKS.map(pick).filter((t): t is TaskSpec => t !== null);
 
 const house = listRead("tasks");
-const book = house.rows.find((r) => rowTitle(r) === "Book a start date");
 const sorted = listRead("tasks", { sort: "due" });
-const gutters = sorted.rows.find(
-  (r) => rowTitle(r) === "Clear the gutters before the crew arrives",
-);
+
+/** The read after the row titled `title` changed, and the server sorts it `at` a place in its group. */
+function resorted(
+  read: ListResponse,
+  title: string,
+  at: number,
+  cells: RowOut["cells"],
+): ListResponse {
+  const row = read.rows.find((r) => rowTitle(r) === title);
+  if (!row) throw new Error(`no row ${title}`);
+  const rows = read.rows.filter((r) => r !== row);
+  const first = rows.findIndex((r) => r.group_key === row.group_key);
+  rows.splice(first + at, 0, { ...row, cells: { ...row.cells, ...cells } });
+  return { ...read, rows };
+}
 
 /** The statuses the filtered scenario shows: their words, and their filter values. */
 const FILTERED = { Late: "late", Waiting: "waiting" } as const;
@@ -354,17 +365,12 @@ const SETUPS: Record<string, Setup> = {
     list: {},
     params: { sort: "due" },
     // The gutters slip to Feb 10: the server sorts them later in Roof, and "Sort again" shows.
-    refetched: gutters && {
-      ...sorted,
-      rows: [
-        ...sorted.rows.slice(0, 5).filter((r) => r.id !== gutters.id),
-        {
-          ...gutters,
-          cells: { ...gutters.cells, due: { text: "Feb 10" } },
-        },
-        ...sorted.rows.slice(5).filter((r) => r.id !== gutters.id),
-      ],
-    },
+    refetched: resorted(
+      sorted,
+      "Clear the gutters before the crew arrives",
+      4,
+      { due: { text: "Feb 10" } },
+    ),
   },
   "tasks-filtered": {
     list: {
@@ -386,23 +392,10 @@ const SETUPS: Record<string, Setup> = {
   "tasks-order-changed": {
     list: {},
     // Alice booked the start date: it is ready now, and the server sorts it last in Roof.
-    refetched: book && {
-      ...house,
-      rows: [
-        ...house.rows.filter(
-          (r) => r.id !== book.id && r.group_key === book.group_key,
-        ),
-        {
-          ...book,
-          cells: {
-            ...book.cells,
-            status: { text: "Ready", tone: "primary" },
-            due: { text: "Jan 6" },
-          },
-        },
-        ...house.rows.filter((r) => r.group_key !== book.group_key),
-      ],
-    },
+    refetched: resorted(house, "Book a start date", 6, {
+      status: { text: "Ready", tone: "primary" },
+      due: { text: "Jan 6" },
+    }),
   },
   "tasks-menu-filter": {
     list: { filters: { status: ["waiting"] } },

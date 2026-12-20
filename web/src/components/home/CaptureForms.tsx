@@ -1,13 +1,10 @@
 import { useState } from "react";
-import {
-  useDismissCapture,
-  useFileCapture,
-  useGetHomePickers,
-} from "@/api/generated/home/home";
+import { useDismissCapture, useFileCapture } from "@/api/generated/home/home";
 import type { PickerChoiceOut } from "@/api/generated/model";
 import { DialogForm } from "@/components/Dialog";
 import { Select, TextField } from "@/components/form";
 import { useUndoToast } from "@/components/UndoToast";
+import { useHomePickers } from "@/hooks/useHomePickers";
 import { W } from "@/lib/home-words";
 import { useSaved } from "@/lib/query-keys";
 
@@ -46,7 +43,7 @@ export function FileForm({
   capture: Capture;
   onDone: () => void;
 }) {
-  const pickers = useGetHomePickers({ query: { staleTime: 5 * 60_000 } });
+  const pickers = useHomePickers();
   // "" files the capture as a new task; an item's id files it onto that item.
   const [onto, setOnto] = useState("");
   const [title, setTitle] = useState(capture.text.trim().slice(0, TITLE_MAX));

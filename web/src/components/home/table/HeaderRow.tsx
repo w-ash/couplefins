@@ -10,6 +10,7 @@ import type { ColumnOut, Direction } from "@/api/generated/model";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 import { INSET_FOCUS } from "./cells";
+import { OVER_GRIPS } from "./GroupHeader";
 import { clampWidth, isLead, isTitle, MAX_WIDTH } from "./useTableLayout";
 
 const HEAD =
@@ -163,7 +164,7 @@ export function HeaderRow({
               key={column.key}
               scope="col"
               style={layer}
-              className={cn(HEAD, "px-1.5")}
+              className={cn(HEAD, OVER_GRIPS, "px-1.5")}
             >
               <span className="sr-only">{W["table.lead_done"]}</span>
             </th>

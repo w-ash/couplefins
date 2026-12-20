@@ -19,12 +19,15 @@ const RETURN_SPARE = 16;
 
 const NO_CHOICES: TableChoices = { hidden: {}, widths: {} };
 const NO_FOLDS: Record<string, boolean> = {};
+const NONE_EXPANDED: string[] = [];
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const isChoices = (v: unknown): v is TableChoices =>
   isRecord(v) && isRecord(v.hidden) && isRecord(v.widths);
 const isFolds = (v: unknown): v is Record<string, boolean> => isRecord(v);
+const isIds = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((id) => typeof id === "string");
 const isDensity = (v: unknown): v is Density =>
   v === "compact" || v === "comfortable";
 
@@ -130,7 +133,8 @@ export function layoutColumns(
 
 /**
  * The table's stored layout for one kind of table: the person's columns and widths,
- * the folded groups, and the row density shared by every Home table.
+ * the folded groups, the projects that show their steps, and the row density shared by
+ * every Home table.
  */
 export function useTableLayout(kind: string) {
   const [choices, setChoices] = useStoredState(
@@ -142,6 +146,11 @@ export function useTableLayout(kind: string) {
     `couplefins:home:folds:${kind}`,
     NO_FOLDS,
     { valid: isFolds },
+  );
+  const [expanded, setExpanded] = useStoredState(
+    `couplefins:home:expanded:${kind}`,
+    NONE_EXPANDED,
+    { valid: isIds },
   );
   const [density, setDensity] = useStoredState<Density>(
     "couplefins:home:density",
@@ -205,6 +214,9 @@ export function useTableLayout(kind: string) {
     reset: () => setChoices(NO_CHOICES),
     isFolded,
     setFolded,
+    /** The ids of the rows that show the steps under them. */
+    expanded,
+    setExpanded,
   };
 }
 

@@ -15,6 +15,7 @@ import type {
   Tone,
 } from "@/api/generated/model";
 import { Button } from "@/components/Button";
+import { ExpandChevron } from "@/components/ExpandChevron";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { ProgressBar } from "@/components/ProgressBar";
 import { ToneBadge } from "@/components/ToneBadge";
@@ -24,6 +25,7 @@ import { BusyLabel } from "../record/RecordActions";
 import { RecordLinkText } from "../record/RecordLinkText";
 import { isPlainClick } from "../record/record";
 import { DoneCircle } from "./DoneCircle";
+import type { RowMover } from "./useMoves";
 
 /** Where a cell renders: one line in a table row, or a wrapping value in a record's field. */
 type CellFrame = "table" | "field";
@@ -37,6 +39,11 @@ export interface CellActions {
   onAction: (row: RowOut, action: ActionOut) => void;
   /** Whether a row's action is being sent. */
   busy: (row: RowOut, action: ActionOut) => boolean;
+  /** The ids of the projects that show their steps, and the way to show or hide one's. */
+  expanded?: string[];
+  onExpand?: (row: RowOut) => void;
+  /** Moves the rows that can be ordered. */
+  mover?: RowMover;
 }
 
 const CellActionsContext = createContext<CellActions | null>(null);
@@ -70,6 +77,9 @@ function cellWords(cell: CellOut): string | undefined {
  */
 export const ROW_TITLES =
   "[data-row-id] [data-row-title], li[data-row-id] > a[href]";
+
+/** A row's controls, whose presses are their own. */
+export const ROW_CONTROLS = "a, button, input";
 
 /** The row's title, as the object in its controls' names and its writes' subject. */
 export function rowTitle(row: RowOut): string {
@@ -198,8 +208,32 @@ export function RowDoneCircle({
   );
 }
 
-/** A row's mark: a task's done circle; a decision's diamond; else nothing. */
+/** The chevron that shows or hides a project's steps. */
+function StepsChevron({ row }: { row: RowOut }) {
+  const actions = useCellActions();
+  const expanded = !!actions?.expanded?.includes(row.id);
+  return (
+    <button
+      type="button"
+      aria-label={W["row.steps_name"](rowTitle(row))}
+      aria-expanded={expanded}
+      onClick={() => actions?.onExpand?.(row)}
+      className={cn(
+        "flex size-6 items-center justify-center rounded-md hover:bg-muted",
+        INSET_FOCUS,
+      )}
+    >
+      <ExpandChevron expanded={expanded} />
+    </button>
+  );
+}
+
+/**
+ * A row's mark: a task's done circle; a decision's diamond; the chevron of a project
+ * with steps; else nothing.
+ */
 function LeadMark({ row }: { row: RowOut }) {
+  if (row.has_children) return <StepsChevron row={row} />;
   if (row.type === "task") return <RowDoneCircle row={row} size={18} />;
   if (row.type === "decision") {
     return (

@@ -1,5 +1,11 @@
 import { ArrowDownUp, Plus } from "lucide-react";
-import { type ReactNode, type RefObject, useEffect, useRef } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { errorText } from "@/api/client";
 import type { GroupOut, ListResponse, RowOut } from "@/api/generated/model";
 import { Banner } from "@/components/Banner";
@@ -15,6 +21,9 @@ import {
 import { useStableOrder } from "@/hooks/useStableOrder";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
+import { rowTitle } from "./cells";
+import type { DrawnList } from "./reorder";
+import { type Moves, PAGE_LIST } from "./useMoves";
 
 /**
  * The pieces a Home list read shares between the table and the phone's list: its
@@ -50,7 +59,7 @@ interface ShownGroup {
   adds: boolean;
 }
 
-/** A first-level group, with its second-level groups that have rows, or null with none. */
+/** A first-level group, with its second-level groups shown, or null with none. */
 export interface TopGroup extends ShownGroup {
   kids: ShownGroup[] | null;
 }
@@ -59,13 +68,15 @@ export interface TopGroup extends ShownGroup {
  * The first-level groups to show, in the order shown (`groups`), each with its rows in
  * the order shown and the group a shown row keeps (`groupOf`). A group's place in the
  * read decides when it shows: once a row of it has loaded, or in turn when it is empty;
- * its Add row once all its rows have loaded.
+ * its Add row once all its rows have loaded. An empty second-level group shows only
+ * beside the group of the row `dragged`, to drop it in.
  */
 function shownGroups(
   read: ListResponse,
   groups: GroupOut[],
   rows: RowOut[],
   groupOf: (id: string) => string,
+  dragged: string | undefined,
 ): TopGroup[] {
   const index = new Map(read.groups.map((g, i) => [g.key, i]));
   const byGroup = new Map<string, RowOut[]>();
@@ -98,6 +109,9 @@ function shownGroups(
         kids.some((k) => byGroup.has(k.key)) ||
         (group.count === 0 && (allLoaded || at <= loaded));
       if (!shown) return [];
+      const empties = kids.some((k) =>
+        byGroup.get(k.key)?.some((r) => r.id === dragged),
+      );
       return [
         {
           group,
@@ -108,7 +122,7 @@ function shownGroups(
             kids.length === 0
               ? null
               : kids
-                  .filter((k) => byGroup.has(k.key))
+                  .filter((k) => empties || byGroup.has(k.key))
                   .map((kid) => {
                     const kidAt = index.get(kid.key) ?? last;
                     return {
@@ -132,42 +146,55 @@ const groupKey = (group: GroupOut) => group.key;
 
 /**
  * A list read in the order shown: a write can move a row or a group, and each keeps its
- * place while the page is open. `stale` when the server's order differs; `sortAgain`
- * takes it. A change of the list's subject (`listKey`) takes it too.
+ * place while the page is open; a row the person moves goes where they put it. The list
+ * shows itself to the page's `moves`, which apply the server's order ("Sort again"). A
+ * change of the list's subject (`listKey`) applies it too. `project` is the row whose
+ * steps the list is, and `dragged` the id of the row being dragged.
  */
-export function useListOrder(read: ListResponse): {
-  rows: RowOut[];
-  groups: TopGroup[];
-  stale: boolean;
-  sortAgain: () => void;
-} {
-  const announce = useAnnounce();
-  const resetKey = listKey(read);
+export function useListOrder(
+  read: ListResponse,
+  moves: Moves,
+  {
+    isFolded,
+    project,
+    dragged,
+  }: {
+    isFolded: (group: GroupOut) => boolean;
+    project?: RowOut;
+    dragged?: string;
+  },
+): { rows: RowOut[]; groups: TopGroup[]; drawn: DrawnList } {
+  const { show } = moves;
+  const resetKey = `${moves.taken}\n${listKey(read)}`;
   const rows = useStableOrder(read.rows, {
     id: rowId,
     resetKey,
     group: rowGroup,
   });
-  const groups = useStableOrder(read.groups, { id: groupKey, resetKey });
-  const stale = rows.stale || groups.stale;
-  useListAnnounce(read, stale);
-  return {
-    rows: rows.rows,
-    groups: shownGroups(read, groups.rows, rows.rows, rows.groupOf),
-    stale,
-    sortAgain: () => {
-      rows.sortAgain();
-      groups.sortAgain();
-      announce(W["say.sorted_again"]);
-    },
+  const held = useStableOrder(read.groups, { id: groupKey, resetKey });
+  const groups = shownGroups(read, held.rows, rows.rows, rows.groupOf, dragged);
+  const title = project && rowTitle(project);
+  const drawn: DrawnList = {
+    project: title,
+    groups: groups.flatMap((top) =>
+      (top.kids ?? [top]).map(({ group, rows }) => ({
+        group,
+        rows,
+        folded: isFolded(top.group),
+        name:
+          title ??
+          (top.kids
+            ? W["move.into_group"](top.group.label, group.label)
+            : group.label),
+      })),
+    ),
   };
-}
 
-/**
- * What a list says as it changes: how many rows a search found, and that the server's
- * order differs from the order shown, once as it starts to.
- */
-function useListAnnounce(read: ListResponse, stale: boolean) {
+  const key = project?.id ?? PAGE_LIST;
+  const stale = (rows.stale || held.stale) && !moves.own;
+  useLayoutEffect(() => show(key, { ...drawn, place: rows.place, stale }));
+  useLayoutEffect(() => () => show(key, null), [show, key]);
+
   const announce = useAnnounce();
   const searched = useRef(read.q);
   useEffect(() => {
@@ -175,11 +202,7 @@ function useListAnnounce(read: ListResponse, stale: boolean) {
     searched.current = read.q;
     if (read.total !== null) announce(W["say.rows"](read.total));
   }, [read.q, read.total, announce]);
-  const wasStale = useRef(false);
-  useEffect(() => {
-    if (stale && !wasStale.current) announce(W["say.order_changed"]);
-    wasStale.current = stale;
-  }, [stale, announce]);
+  return { rows: rows.rows, groups, drawn };
 }
 
 /**
@@ -215,6 +238,22 @@ export function useLoadOnReach(
   }, [enabled, foot, root]);
 }
 
+/** In place of rows not there yet: a spinner, or the failure in the server's words with Try again. */
+export function NoRowsYet({
+  error,
+  onRetry,
+}: {
+  error?: unknown;
+  onRetry?: () => void;
+}) {
+  if (!error) return <InlineLoading quiet label={W["state.loading_name"]} />;
+  return (
+    <InlineError onRetry={onRetry}>
+      {errorText(error, W["state.error"])}
+    </InlineError>
+  );
+}
+
 /** The next page's foot: its spinner, its failure with Try again, else Load more. */
 export function LoadMore({
   loading,
@@ -227,14 +266,8 @@ export function LoadMore({
   onRetry?: () => void;
   onPress: () => void;
 }) {
-  if (loading) return <InlineLoading quiet label={W["state.loading_name"]} />;
-  if (error) {
-    return (
-      <InlineError onRetry={onRetry}>
-        {errorText(error, W["state.error"])}
-      </InlineError>
-    );
-  }
+  if (loading) return <NoRowsYet />;
+  if (error) return <NoRowsYet error={error} onRetry={onRetry} />;
   return (
     <Button variant="quiet" onClick={onPress}>
       {W["table.load_more"]}

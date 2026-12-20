@@ -31,13 +31,18 @@ function paramsOf(search: URLSearchParams, scope?: ListScope) {
 
 /**
  * A Home list read, page by page, as the URL asks for it: its view, search, filters,
- * sort and grouping. It gives the loaded pages as one read (their rows joined, the last
+ * sort and grouping; with `plain`, a list beside the page's own, as the server orders
+ * it. It gives the loaded pages as one read (their rows joined, the last
  * page's cursor) and keeps the last read on screen while a new one loads. A refetch
  * reads every loaded page again.
  */
-export function useHomeList(kind: ListKind, scope?: ListScope) {
+export function useHomeList(
+  kind: ListKind,
+  scope?: ListScope,
+  { plain = false }: { plain?: boolean } = {},
+) {
   const [search] = useEditSearchParams();
-  const params = paramsOf(search, scope);
+  const params = plain ? { ...scope } : paramsOf(search, scope);
   const query = useInfiniteQuery({
     queryKey: [...getGetHomeListQueryKey(kind, params), PAGES],
     queryFn: ({ pageParam, signal }) =>

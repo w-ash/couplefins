@@ -98,8 +98,11 @@ describe("DoneCircle", () => {
       <DoneCircle size={18} done={false} title="Fix the gate" />,
     );
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    const mark = container.firstElementChild;
-    expect(mark).toHaveAttribute("aria-hidden", "true");
+    // In the button's box, so every circle of a list lines up.
+    const box = container.firstElementChild;
+    expect(box).toHaveAttribute("aria-hidden", "true");
+    expect(box).toHaveClass("size-6");
+    const mark = box?.firstElementChild;
     expect(mark).toHaveClass(
       "size-4.5",
       "border-muted-foreground",

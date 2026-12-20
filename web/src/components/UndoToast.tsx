@@ -12,6 +12,7 @@ import { useLocation } from "react-router";
 import { errorText } from "@/api/client";
 import { Button } from "@/components/Button";
 import { IconButton } from "@/components/IconButton";
+import { IS_MAC } from "@/components/Kbd";
 import { useKeyboardShortcut } from "@/hooks/useKeyboardShortcut";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
@@ -44,7 +45,6 @@ export function useUndoToast(): Show {
   return show;
 }
 
-const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
 // A fine pointer stands for a keyboard; a phone has neither.
 const HAS_KEYS = window.matchMedia("(pointer: fine)").matches;
 

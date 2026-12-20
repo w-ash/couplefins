@@ -1,6 +1,9 @@
 import { createContext, type ReactNode, useContext } from "react";
 import { cn } from "@/lib/cn";
 
+/** The keys are named as a Mac's. */
+export const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
+
 /** True inside an inverted layer (a tooltip), where a key takes a tint of that layer. */
 export const InvertedSurface = createContext(false);
 

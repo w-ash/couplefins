@@ -1,6 +1,5 @@
-import { ArrowDownUp, Plus } from "lucide-react";
+import { ArrowDownUp, ArrowUpDown, Plus } from "lucide-react";
 import { Fragment, type ReactNode, useId, useRef } from "react";
-import { errorText } from "@/api/client";
 import type { GroupOut, ListResponse, RowOut } from "@/api/generated/model";
 import { Button } from "@/components/Button";
 import { ExpandChevron } from "@/components/ExpandChevron";
@@ -17,10 +16,7 @@ import {
   renderCell,
   rowTitle,
 } from "@/components/home/table/cells";
-import {
-  SUB_GROUP_CLASS,
-  SubGroupName,
-} from "@/components/home/table/GroupHeader";
+import { SUB_GROUP_CLASS } from "@/components/home/table/GroupHeader";
 import {
   GroupLabel,
   groupColorClasses,
@@ -30,17 +26,18 @@ import {
   ListEmpty,
   LoadMore,
   NEVER_BUSY,
+  NoRowsYet,
   RefreshBanner,
   SortedLine,
   useListOrder,
   useLoadOnReach,
 } from "@/components/home/table/listParts";
+import { MoveMenu } from "@/components/home/table/MoveMenu";
+import { rowMoves } from "@/components/home/table/reorder";
+import { useMoves } from "@/components/home/table/useMoves";
 import { useTableLayout } from "@/components/home/table/useTableLayout";
-import { InlineError } from "@/components/InlineError";
-import { InlineLoading } from "@/components/PageStates";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { useSearchParamList } from "@/hooks/useSearchParam";
-import { SORT_AGAIN } from "@/hooks/useStableOrder";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 
@@ -75,13 +72,7 @@ export function PhoneList(props: PhoneListProps) {
   if (props.read) return <LoadedList {...props} read={props.read} />;
   return (
     <div className="px-4 py-2">
-      {props.error ? (
-        <InlineError onRetry={props.onRetry}>
-          {errorText(props.error, W["state.error"])}
-        </InlineError>
-      ) : (
-        <InlineLoading quiet label={W["state.loading_name"]} />
-      )}
+      <NoRowsYet error={props.error} onRetry={props.onRetry} />
     </div>
   );
 }
@@ -107,7 +98,11 @@ function LoadedList({
   const layout = useTableLayout(kind);
   const bodyId = useId();
   const [filters, setFilters] = useSearchParamList("filter");
-  const order = useListOrder(read);
+  const listRef = useRef<HTMLDivElement>(null);
+  const moves = useMoves(listRef, read);
+  const order = useListOrder(read, moves, {
+    isFolded: (g) => layout.isFolded(read.group, g),
+  });
   const footRef = useRef<HTMLDivElement>(null);
   useLoadOnReach(
     footRef,
@@ -116,9 +111,13 @@ function LoadedList({
     onLoadMore,
   );
 
-  const actions: CellActions = { onAction, busy };
+  const actions: CellActions = { onAction, busy, mover: moves.mover };
 
-  const row = (r: RowOut) => <PhoneRow key={r.id} row={r} />;
+  const row = (r: RowOut) => {
+    const steps = r.can_drag && rowMoves(r, order.drawn);
+    const moves = !!steps && !!(steps.up.move ?? steps.down.move);
+    return <PhoneRow key={r.id} row={r} moves={moves} />;
+  };
   const addRow = (group: GroupOut, adds: boolean) =>
     adds &&
     onAdd && (
@@ -139,9 +138,11 @@ function LoadedList({
   return (
     <CellActionsProvider value={actions}>
       <div
+        ref={listRef}
         aria-busy={changing || undefined}
         className={cn(
-          "transition-opacity duration-150",
+          // A moved row comes into view clear of the tabs and the toast.
+          "transition-opacity duration-150 [&_li]:scroll-mb-32",
           changing && "opacity-60 delay-150",
         )}
       >
@@ -167,14 +168,14 @@ function LoadedList({
             {W["filter.clear"]}
           </Button>
         )}
-        {order.stale && (
+        {moves.stale && (
           <Button
             variant="quiet"
             icon={<ArrowDownUp aria-hidden className="size-4" />}
-            onClick={order.sortAgain}
+            onClick={moves.sortAgain}
             className="mx-4 mb-2 min-h-11 gap-2"
           >
-            {SORT_AGAIN}
+            {W["sort_again.button"]}
           </Button>
         )}
         {order.rows.length === 0 ? (
@@ -207,7 +208,7 @@ function LoadedList({
                       kids.map((kid) => (
                         <Fragment key={kid.group.key}>
                           <p className={cn("px-4", SUB_GROUP_CLASS)}>
-                            <SubGroupName group={kid.group} />
+                            {kid.group.label}
                           </p>
                           <ul aria-label={kid.group.label}>
                             {kid.rows.map(row)}
@@ -302,9 +303,9 @@ function PhoneMark({ row }: { row: RowOut }) {
 
 /**
  * One row: its mark, its title over its meta (the link to its record), and its trail:
- * a project's progress, an action cell's buttons.
+ * a project's progress, an action cell's buttons, and Move where it `moves` up or down.
  */
-function PhoneRow({ row }: { row: RowOut }) {
+function PhoneRow({ row, moves }: { row: RowOut; moves: boolean }) {
   const cells = row.cells ?? {};
   const progress = cells.progress?.progress?.words;
   const buttons = !!cells.actions?.actions?.length;
@@ -320,7 +321,7 @@ function PhoneRow({ row }: { row: RowOut }) {
       meta={row.meta}
       status={cells.status}
       trail={
-        (progress || buttons) && (
+        (progress || buttons || moves) && (
           <>
             {progress && (
               <span className="text-xs tabular-nums text-muted-foreground">
@@ -329,6 +330,14 @@ function PhoneRow({ row }: { row: RowOut }) {
             )}
             {buttons &&
               renderCell(cells.actions, row, "table", { kind: "actions" })}
+            {moves && (
+              <MoveMenu
+                row={row}
+                touch
+                trigger={<ArrowUpDown aria-hidden className="size-4" />}
+                triggerClassName="-my-2 -mr-2 flex size-11 items-center justify-center rounded-lg text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              />
+            )}
           </>
         )
       }

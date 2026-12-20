@@ -115,7 +115,7 @@ test.describe("the phone", () => {
     page,
   }) => {
     const main = await open(page, "phone-tasks");
-    const title = "Replace the smoke detectors";
+    const title = "Order cabinet handles";
     const target = phoneRow(page, title);
     await target.evaluate((el) => el.scrollIntoView({ block: "center" }));
     expect(await main.evaluate((el) => el.scrollTop)).toBeGreaterThan(400);
@@ -144,6 +144,33 @@ test.describe("the phone", () => {
     const bar = await tabs(page).boundingBox();
     expect((shown?.y ?? 0) + (shown?.height ?? 0)).toBeLessThanOrEqual(
       bar?.y ?? 0,
+    );
+  });
+
+  test("phone: Move opens a sheet that says where each move lands, and the row moves where the reader is", async ({
+    page,
+  }) => {
+    await open(page, "phone-projects");
+    const move = phoneRow(page, "Kitchen").getByRole("button", {
+      name: "Move Kitchen",
+    });
+    await move.tap();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.getByRole("menuitem")).toHaveText([
+      "Move upMove-in · Must",
+      "Move downAfter Utilities and accounts",
+    ]);
+    await sheet.getByRole("menuitem", { name: "Move up" }).tap();
+    await expect(toast(page, "Kitchen: Move-in · Must")).toBeVisible();
+    await expect(
+      page.getByRole("list", { name: "Must" }).nth(1).getByRole("listitem"),
+    ).toContainText(["Roof", "Move in", "Kitchen"]);
+    await expect(move).toBeFocused();
+    // Clear of the toast, for the next press.
+    const button = await move.boundingBox();
+    const said = await toast(page, "Kitchen: Move-in · Must").boundingBox();
+    expect((button?.y ?? 0) + (button?.height ?? 0)).toBeLessThanOrEqual(
+      said?.y ?? 0,
     );
   });
 
@@ -278,6 +305,7 @@ test.describe("the phone", () => {
     "phone-record-decision",
     "phone-record-project",
     "phone-shell-more",
+    "phone-move",
   ]) {
     test(`phone: ${name}: every control is a target of 44 px or more`, async ({
       page,

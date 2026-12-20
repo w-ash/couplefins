@@ -1,4 +1,3 @@
-import { useGetHomePickers } from "@/api/generated/home/home";
 import type {
   ActionOut,
   ItemType,
@@ -11,6 +10,7 @@ import { ItemForm, type Named } from "@/components/home/ItemForm";
 import { LinksForm } from "@/components/home/LinksForm";
 import { PartyForm, PlaceForm } from "@/components/home/RecordForms";
 import { InlineLoading } from "@/components/PageStates";
+import { useHomePickers } from "@/hooks/useHomePickers";
 import { W } from "@/lib/home-words";
 
 /** The pickers' choices as a form's list. */
@@ -37,7 +37,7 @@ export function RecordDialog({
   picked?: string[];
   onDone: () => void;
 }) {
-  const pickers = useGetHomePickers({ query: { staleTime: 5 * 60_000 } });
+  const pickers = useHomePickers();
   if (record && action.key === "choose") {
     return (
       <ChooseForm

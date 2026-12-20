@@ -216,9 +216,14 @@ export async function expectNoSideScroll(page: Page) {
   );
 }
 
-/** Each serious or critical axe violation on the page, as its rule and the nodes it hit. */
+/**
+ * Each serious or critical axe violation on the page, as its rule and the nodes it hit.
+ * A row being dragged is faded on purpose, so it is left out: it is checked at rest.
+ */
 export async function blockingViolations(page: Page): Promise<string[]> {
-  const { violations } = await new AxeBuilder({ page }).analyze();
+  const { violations } = await new AxeBuilder({ page })
+    .exclude("tr.opacity-40")
+    .analyze();
   return violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
     .map(
@@ -336,6 +341,49 @@ export async function openRow(page: Page, title: string) {
   await expect(recordPanel(page).getByRole("heading", { level: 2 })).toHaveText(
     title,
   );
+}
+
+/** Presses a row's grip and moves 8 px, so its drag starts. */
+export async function startDrag(page: Page, row: Locator) {
+  await row.hover();
+  const grip = await row.getByRole("button", { name: /^Move / }).boundingBox();
+  if (!grip) throw new Error("The row has no grip");
+  const x = grip.x + grip.width / 2;
+  const y = grip.y + grip.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 4, { steps: 2 });
+  await page.mouse.move(x, y + 8, { steps: 2 });
+}
+
+/**
+ * Moves the pointer over a target's upper or lower quarter, or its middle, and waits two
+ * frames, so the drop line shows. Keep the target out of the pane's auto-scroll zone:
+ * 180 px, or a quarter of the pane, from its top and bottom.
+ */
+export async function moveOver(
+  page: Page,
+  target: Locator,
+  part: "upper" | "middle" | "lower",
+) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error("The target has no box");
+  const x = box.x + Math.min(240, box.width / 2);
+  const y =
+    box.y + box.height * { upper: 0.25, middle: 0.5, lower: 0.75 }[part];
+  await page.mouse.move(x, y, { steps: 10 });
+  await page.mouse.move(x, y + 1);
+  await page.evaluate(
+    () =>
+      new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+  );
+}
+
+/** A Home table's row titles, in the order shown. */
+export function rowTitles(page: Page): Promise<(string | null)[]> {
+  return page
+    .locator("tr [data-row-title]")
+    .evaluateAll((titles) => titles.map((t) => t.textContent));
 }
 
 // -- A change shown in place --

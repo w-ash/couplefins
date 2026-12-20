@@ -6,6 +6,7 @@
  * stays silent.
  */
 import type {
+  GroupOut,
   ItemStatus,
   ListKind,
   ListResponse,
@@ -18,8 +19,11 @@ import {
   emptyRead,
   type ListOptions,
   listRead,
+  moveInHouse,
   needsRead,
+  newHouse,
   PAGE_SIZE,
+  placementsRead,
 } from "@/test/home/builders";
 import {
   doneToggle,
@@ -45,11 +49,20 @@ export const house: { nothingNeeded: boolean; empty: string | null } = {
   empty: null,
 };
 
+/** The house's order as the moves since the page loaded leave it. */
+let order = newHouse();
+
 /** The status each item was set to since the page loaded, by id. */
 const statuses = new Map<string, ItemStatus>();
 
-/** Each status write's item and the status it expected, by the change it answered. */
-const undoable = new Map<string, { id: string; status: ItemStatus }>();
+/** What undoes each write, by the change it answered. */
+const undoable = new Map<string, () => void>();
+/** The change a write answers. */
+function changed(undo: () => void): string {
+  const id = `change-${undoable.size}`;
+  undoable.set(id, undo);
+  return id;
+}
 
 /** The rows of every list read so far, by id, to build a record from. */
 const rows = new Map<string, RowOut>();
@@ -79,6 +92,11 @@ function withStatus(row: RowOut, status: ItemStatus): RowOut {
   };
 }
 
+/** Whether a row is in a group, or in one under it. */
+const inGroup = (groups: GroupOut[], row: RowOut, key: string) =>
+  row.group_key === key ||
+  groups.find((g) => g.key === row.group_key)?.parent_key === key;
+
 /** The list read the URL asks for, the house's changes applied, one page of it. */
 function listAnswer(kind: string, url: URL): ListResponse {
   const p = url.searchParams;
@@ -88,6 +106,9 @@ function listAnswer(kind: string, url: URL): ListResponse {
     filters[key] = [...(filters[key] ?? []), rest.join(":")];
   }
   const options: ListOptions = {
+    projects: order.projects,
+    // The decisions are no tasks of the house.
+    tasks: kind === "decisions" ? undefined : order.tasks,
     view: p.get("view") ?? undefined,
     q: p.get("q"),
     sort: p.get("sort") ?? undefined,
@@ -119,7 +140,7 @@ function listAnswer(kind: string, url: URL): ListResponse {
     total: shown.length,
     groups: full.groups.map((g) => ({
       ...g,
-      count: shown.filter((r) => r.group_key === g.key).length,
+      count: shown.filter((r) => inGroup(full.groups, r, g.key)).length,
     })),
     next_cursor: next < shown.length ? String(next) : null,
   };
@@ -166,16 +187,24 @@ function recordAnswer(path: string): Answer | undefined {
 }
 
 /**
- * A write: a status set on an item is kept, and answers a change whose Undo sets the
- * status the write expected; every other change's Undo is undone; every other write
+ * A write: a status set on an item is kept, and so is its place; each answers a change
+ * whose Undo puts it back. Every other change's Undo is undone, and every other write
  * succeeds as is.
  */
 async function writeAnswer(url: URL, init?: RequestInit): Promise<Response> {
   const undone = url.pathname.match(/\/home\/changes\/([^/]+)\/undo$/);
   if (undone) {
-    const was = undoable.get(undone[1]);
-    if (was) statuses.set(was.id, was.status);
+    undoable.get(undone[1])?.();
     return json(200, { undone: true });
+  }
+  const moved = url.pathname.match(/\/home\/items\/([^/]+)\/reorder$/);
+  if (moved) {
+    const was = order;
+    order = moveInHouse(order, moved[1], JSON.parse(String(init?.body)));
+    const change_id = changed(() => {
+      order = was;
+    });
+    return json(200, { change_id });
   }
   const item = url.pathname.match(/\/home\/items\/([^/]+)$/);
   if (item && init?.method === "PATCH") {
@@ -184,11 +213,10 @@ async function writeAnswer(url: URL, init?: RequestInit): Promise<Response> {
       changes?: { status?: ItemStatus };
       expect?: { status?: ItemStatus };
     };
-    const change_id = `change-${undoable.size}`;
-    if (body.changes?.status) {
-      undoable.set(change_id, { id, status: body.expect?.status ?? "open" });
-      statuses.set(id, body.changes.status);
-    }
+    const change_id = changed(() =>
+      statuses.set(id, body.expect?.status ?? "open"),
+    );
+    if (body.changes?.status) statuses.set(id, body.changes.status);
     return json(200, { id, change_id });
   }
   return json(200, "ok");
@@ -239,7 +267,9 @@ export function installApi() {
       ]);
     }
     if (path.endsWith("/history")) return json(200, historyRead());
-    if (path === "/api/v1/home/pickers") return json(200, pickersRead());
+    if (path === "/api/v1/home/pickers") {
+      return json(200, { ...pickersRead(), placements: placementsRead() });
+    }
     if (path === "/api/v1/home/counts") {
       return json(200, countsRead(house.nothingNeeded ? 0 : 7));
     }

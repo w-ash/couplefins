@@ -77,4 +77,48 @@ describe("Combobox", () => {
     await userEvent.type(screen.getByRole("combobox"), "zz");
     expect(screen.getByText("No matches")).toBeInTheDocument();
   });
+
+  it("finds the options that hold every typed word", async () => {
+    render(
+      <Combobox
+        mode="single"
+        allowCreate={false}
+        options={["Close · Must", "Move-in · Must", "Move-in · Should"].map(
+          (label) => ({ value: label, label }),
+        )}
+        value=""
+        onChange={() => {}}
+      />,
+    );
+    const shown = () =>
+      screen.queryAllByRole("option").map((o) => o.textContent);
+    const box = screen.getByRole("combobox");
+    await userEvent.type(box, "close must");
+    expect(shown()).toEqual(["Close · Must"]);
+    await userEvent.clear(box);
+    await userEvent.type(box, "move-in sh");
+    expect(shown()).toEqual(["Move-in · Should"]);
+    await userEvent.type(box, " close");
+    expect(shown()).toEqual([]);
+  });
+
+  it("inline, keeps its list open and leaves Escape to the surface around it", async () => {
+    const onEscape = vi.fn();
+    render(
+      // biome-ignore lint/a11y/noStaticElementInteractions: stands in for a popover.
+      <div onKeyDown={(e) => e.key === "Escape" && onEscape()}>
+        <Combobox
+          mode="single"
+          inline
+          options={options}
+          value=""
+          onChange={() => {}}
+        />
+      </div>,
+    );
+    expect(screen.getByRole("listbox")).toBeVisible();
+    await userEvent.type(screen.getByRole("combobox"), "{Escape}");
+    expect(onEscape).toHaveBeenCalled();
+    expect(screen.getByRole("listbox")).toBeVisible();
+  });
 });

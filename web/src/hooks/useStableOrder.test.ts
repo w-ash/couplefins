@@ -10,16 +10,23 @@ function render(rows: string[], resetKey = "view") {
 }
 
 describe("useStableOrder", () => {
-  it("keeps the shown order when the server reorders, until Sort again", () => {
+  it("a placed row keeps its place after the refetch", () => {
     const hook = render(["1", "2", "3"]);
-    expect(hook.result.current.stale).toBe(false);
-
-    hook.rerender({ rows: ["3", "1", "2"], resetKey: "view" });
-    expect(hook.result.current.rows).toEqual(["1", "2", "3"]);
-    expect(hook.result.current.stale).toBe(true);
-
-    act(() => hook.result.current.sortAgain());
+    act(() => hook.result.current.place("3", { group: "", beforeId: "1" }));
     expect(hook.result.current.rows).toEqual(["3", "1", "2"]);
+    expect(hook.result.current.stale).toBe(true);
+    hook.rerender({ rows: ["3", "1", "2"], resetKey: "view" });
+    expect(hook.result.current.rows).toEqual(["3", "1", "2"]);
+    expect(hook.result.current.stale).toBe(false);
+  });
+
+  it("an id placed before it arrives takes that place", () => {
+    const hook = render(["1", "2"]);
+    act(() => hook.result.current.place("new", { group: "", beforeId: "2" }));
+    expect(hook.result.current.rows).toEqual(["1", "2"]);
+    expect(hook.result.current.stale).toBe(false);
+    hook.rerender({ rows: ["1", "new", "2"], resetKey: "view" });
+    expect(hook.result.current.rows).toEqual(["1", "new", "2"]);
     expect(hook.result.current.stale).toBe(false);
   });
 
@@ -67,7 +74,7 @@ describe("useStableOrder", () => {
     expect(hook.result.current.rows).toEqual(["1", "2", "3"]);
   });
 
-  it("keeps a row in the group it was first shown in, until Sort again", () => {
+  it("keeps a row in the group it was first shown in, or is placed last in", () => {
     type Row = { id: string; group: string };
     const hook = renderHook(
       ({ rows }) =>
@@ -90,9 +97,11 @@ describe("useStableOrder", () => {
     expect(hook.result.current.rows[1]).toBe(moved);
     expect(hook.result.current.stale).toBe(true);
 
-    act(() => hook.result.current.sortAgain());
+    act(() => hook.result.current.place("2", { group: "b" }));
+    expect(hook.result.current.rows.map((r) => r.id)).toEqual(["1", "3", "2"]);
     expect(hook.result.current.groupOf("2")).toBe("b");
-    expect(hook.result.current.stale).toBe(false);
+    // The server has it first in the group.
+    expect(hook.result.current.stale).toBe(true);
   });
 
   it("shows the server's order when the reset key changes", () => {

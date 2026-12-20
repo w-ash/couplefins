@@ -886,8 +886,8 @@ Shared household work on its own pages: projects, the tasks under them, decision
 
 - Given an agent acting for me, when it adds a phase with a name and a place in the order, then the phases read back in that order, each with its start and end dates when it has them; an end before the start is refused
 - Given a project, when the agent puts it in a phase with a priority (must, should, could, or won't), then the project's phase and priority show on its record at once; given a step, then a phase or priority on it is refused
-- Given the steps under a project, when the agent gives each a position, then each keeps it; given a project, then a position on it is refused
-- Given an item, when the agent moves it under another project or changes its type, then it keeps its ref, and what no longer fits (its position, or a phase and priority, or an owner) is cleared and recorded
+- Given the steps under a project, when the agent gives each a position, then each keeps it (v1.20.3: a position is an insert, and the rest move down one); given a project, then its position is its place within its phase and priority (before v1.20.3, a position on it was refused)
+- Given an item, when the agent moves it under another project or changes its type, then it keeps its ref, and what no longer fits (a phase and priority, or an owner) is cleared and recorded; it goes last in its new group (before v1.20.3, its position was cleared)
 - Given a batch of phases, moves, and order fields, when one change is refused, then none is kept and the agent is told which; given a dry run, then each change's result is reported and nothing is kept
 - Given an agent's move or order change on my item, when I undo it on the review page, then the item goes back where it was, with what the move cleared
 - (Superseded: rewritten below before release) Given an agent acting for me moves or merges an item Bob owns, then it is held for Bob, who applies or refuses it; given it moves my own item under Bob's project, then it applies at once and Bob is asked nothing
@@ -972,17 +972,17 @@ Home is the second tier of the app: the household's projects, tasks, decisions, 
 
 **US-HOME-6** (v1.20.3): As a partner, I want Home to open on the phases, so that I see the work in the order we will do it.
 
-- Given I open Home, then it shows the phases outline: phase, then priority (Must, Should, Could, Won't), then position (v1.20.2: Home opens on Projects, grouped by phase; priority and the steps come to the same page)
+- Given I open Home, then it opens on Projects, which lists phase, then priority (Must, Should, Could, Won't, none), then position (v1.20.2: by phase alone)
 - Given a phase whose projects are all done or dropped, then a list grouped by phase (Projects, or Tasks and Decisions grouped by phase) leaves it out unless a row of the view is in it, so Done still lists it with its projects; a phase with no project yet still shows, to add one to
-- Given a project in the outline, when I expand it, then its steps show
+- Given a project with open steps on Projects, when I expand it, then they show under it in order, and it stays expanded in this browser; Group shows or hides every project's steps (on a phone a project does not expand: its record lists its steps)
 - Given Board, then it shows the same order, with phases as columns (deferred: the Board is not built until the maintainer asks for it)
 
 **US-HOME-7** (v1.20.3): As a partner, I want to drag to prioritize, so that I set what comes first with my hand.
 
 - Given Order, when I drag a row within its group, then it takes that position
-- Given Order, when I drag a row into another group, then it takes that group's priority or phase, or a step moves to the project it was dropped in
+- Given Order, when I drag a project into another priority or phase, or onto its header, then it takes both; during the drag, the priorities of its own phase that have no project show their headers, and "Move to…" reaches an empty one in any other phase; when I drag a step among another project's steps, onto its header on Tasks or Decisions, or onto its row on Projects, then it moves to that project
 - Given a table sorted another way, then dragging is off and the table says "Sorted by … · Back to order"; when I choose Back to order, then dragging works again
-- Given a row, when I press Alt+Up or Alt+Down, or choose "Move to…", then it moves as a drag would
+- Given a row, when I press Alt+Up or Alt+Down, or choose Move up, Move down, or "Move to…" from its grip, then it moves as a drag would; at its group's edge the keys go on into the next group, but not into a folded one, nor out of a project whose steps show on Projects
 - Given any move, then the page offers Undo, and Undo puts the row back
 - Given a move, when I reload, then the order is the same
 - Given an agent reads the items, then it reads the same order
@@ -1002,7 +1002,7 @@ Home is the second tier of the app: the household's projects, tasks, decisions, 
 - Given a list, then it is rows, not cards
 - Given an open task, when I tap its circle once, then it is done
 - Given a row, when I tap it, then its record opens full screen
-- Given a project's step, then Move up and Move down are in the row's menu (v1.20.3, with drag; v1.20.2 has no Move up or Move down)
+- Given a list in Order, then each row that can move has a Move button, whose sheet has Move up and Move down, each with where it lands (v1.20.3, with drag; a phone has no drag)
 - Given any sub-release, then the phone layout ships with the desktop feature it covers, and no desktop feature is cut or limited to suit the phone (the maintainer's ruling of 2026-12-18)
 
 ### Asking Questions (v1.5.x)

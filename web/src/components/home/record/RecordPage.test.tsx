@@ -166,7 +166,7 @@ describe("RecordPage", () => {
 
   it("gives a phase the crumb Projects", async () => {
     setup(phaseRecord(), { kind: "phase", id: IDS.phase });
-    await screen.findByRole("heading", { level: 1, name: "Before move-in" });
+    await screen.findByRole("heading", { level: 1, name: "Move-in" });
     expect(crumb()).toHaveTextContent(/^Projects$/);
   });
 

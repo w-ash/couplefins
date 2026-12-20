@@ -1,0 +1,439 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ListKind, ReorderRequest } from "@/api/generated/model";
+import { useHomeList } from "@/hooks/useHomeList";
+import { invalidateEntity } from "@/lib/query-keys";
+import {
+  type House,
+  listRead,
+  moveInHouse,
+  newHouse,
+  placementsRead,
+} from "@/test/home/builders";
+import { ListProviders } from "@/test/home/ListProviders";
+import { pickersRead } from "@/test/home/record-builders";
+import { server } from "@/test/server";
+import { createTestQueryClient } from "@/test/test-utils";
+import { rowTitle } from "./cells";
+import { HomeTable } from "./HomeTable";
+
+function List({ kind, project }: { kind: ListKind; project?: string }) {
+  const list = useHomeList(kind, project ? { project } : undefined);
+  return (
+    <HomeTable
+      read={list.read}
+      kind={kind}
+      hrefOf={(link) => `/home/${link.kind}/${link.id}`}
+      onOpen={() => {}}
+      onAction={() => {}}
+      onAdd={() => {}}
+      emptyIcon={null}
+    />
+  );
+}
+
+interface Sent {
+  title: string;
+  body: ReorderRequest;
+}
+
+/**
+ * The projects' table, or the page of `project`'s steps, over a house that moves as it is
+ * asked. `refuse` answers the next move, `wait` holds the answers, and `same` answers
+ * that nothing changed.
+ */
+async function setup({
+  sort,
+  project,
+}: {
+  sort?: string;
+  project?: string;
+} = {}) {
+  let house = newHouse();
+  const back = new Map<string, House>();
+  const sent: Sent[] = [];
+  const refuse: { message?: string; wait?: Promise<void>; same?: boolean } = {};
+  const titled = new Map(
+    [...listRead("projects").rows, ...listRead("tasks").rows].map((r) => [
+      r.id,
+      rowTitle(r),
+    ]),
+  );
+  server.use(
+    http.get("/api/v1/home/pickers", () =>
+      HttpResponse.json({ ...pickersRead(), placements: placementsRead() }),
+    ),
+    http.get("/api/v1/home/:kind", ({ params, request }) => {
+      const project = new URL(request.url).searchParams.get("project");
+      return HttpResponse.json(
+        listRead(params.kind === "tasks" ? "tasks" : "projects", {
+          ...house,
+          sort: params.kind === "projects" ? sort : undefined,
+          scope: { project: project ?? undefined },
+        }),
+      );
+    }),
+    http.post("/api/v1/home/items/:id/reorder", async ({ params, request }) => {
+      const id = String(params.id);
+      const body = (await request.json()) as ReorderRequest;
+      sent.push({ title: titled.get(id) ?? id, body });
+      await refuse.wait;
+      if (refuse.same) return HttpResponse.json({ change_id: null });
+      if (refuse.message) {
+        return HttpResponse.json(
+          { error: { code: "INVALID", message: refuse.message } },
+          { status: 422 },
+        );
+      }
+      const change_id = `change-${sent.length}`;
+      back.set(change_id, house);
+      house = moveInHouse(house, id, body);
+      return HttpResponse.json({ change_id });
+    }),
+    http.post("/api/v1/home/changes/:id/undo", ({ params }) => {
+      house = back.get(String(params.id)) ?? house;
+      return HttpResponse.json({ undone: true });
+    }),
+  );
+  const client = createTestQueryClient();
+  const { unmount } = render(
+    <ListProviders url="/home/projects" client={client}>
+      <List kind={project ? "tasks" : "projects"} project={project} />
+    </ListProviders>,
+  );
+  await screen.findAllByRole("rowheader");
+  return {
+    unmount,
+    sent,
+    refuse,
+    user: userEvent.setup(),
+    /** Someone else's move, and the refetch it brings. */
+    elsewhere: async (title: string, body: ReorderRequest) => {
+      house = moveInHouse(house, idOf(title), body);
+      await act(() => invalidateEntity(client, "home"));
+    },
+  };
+}
+
+const idOf = (title: string) =>
+  [...listRead("projects").rows, ...listRead("tasks").rows].find(
+    (r) => rowTitle(r) === title,
+  )?.id ?? "";
+const groupOf = (title: string) => {
+  const { reorder_group } =
+    listRead("projects").rows.find((r) => rowTitle(r) === title) ?? {};
+  if (!reorder_group) throw new Error(`no group of ${title}`);
+  return reorder_group;
+};
+/** The titles of the rows shown, in order. */
+const shown = () =>
+  [...document.querySelectorAll("[data-row-title]")].map((t) => t.textContent);
+const at = (title: string) => shown().indexOf(title);
+const link = (title: string) => screen.getByRole("link", { name: title });
+const grip = (title: string) =>
+  screen.getByRole("button", { name: `Move ${title}` });
+const press = (key: string, modifier: "altKey" | "ctrlKey") =>
+  fireEvent.keyDown(document.activeElement ?? document.body, {
+    key,
+    [modifier]: true,
+  });
+const altUp = () => press("ArrowUp", "altKey");
+const undoKey = () => press("z", "ctrlKey");
+const rowOf = (title: string) => link(title).closest("tr") as HTMLElement;
+/** A promise, and what resolves it. */
+function gate() {
+  let open = () => {};
+  const wait = new Promise<void>((done) => {
+    open = done;
+  });
+  return { wait, open };
+}
+const status = (words: string | RegExp) => screen.findByText(words);
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1128);
+});
+
+describe("moving a row", () => {
+  it("three Alt+Up presses send one request, keep focus, and are one Undo", async () => {
+    const { sent, user } = await setup();
+    const before = shown();
+    link("Utilities and accounts").focus();
+    altUp();
+    expect(shown().slice(4, 6)).toEqual(["Utilities and accounts", "Kitchen"]);
+    altUp();
+    altUp();
+    // Past Kitchen, into Must, past Move in.
+    expect(at("Utilities and accounts")).toBe(at("Roof") + 1);
+    expect(link("Utilities and accounts")).toHaveFocus();
+    expect(sent).toEqual([]);
+    expect(
+      await status(/^Utilities and accounts: Move-in · Must/),
+    ).toBeVisible();
+    expect(sent).toEqual([
+      {
+        title: "Utilities and accounts",
+        body: { group: groupOf("Move in"), before_id: idOf("Move in") },
+      },
+    ]);
+    expect(link("Utilities and accounts")).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Sort again" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await status("Utilities and accounts: undone")).toBeVisible();
+    expect(shown()).toEqual(before);
+    expect(screen.queryByRole("button", { name: "Sort again" })).toBeNull();
+  });
+
+  it("is sent well before the run ends when focus leaves the row", async () => {
+    const { sent } = await setup();
+    link("Move in").focus();
+    altUp();
+    expect(sent).toEqual([]);
+    act(() => link("Kitchen").focus());
+    await waitFor(() => expect(sent).toHaveLength(1), { timeout: 250 });
+    expect(await status(/^Move in: moved/)).toBeVisible();
+  });
+
+  it("is sent when the page goes away before the run ends", async () => {
+    const { sent, unmount } = await setup();
+    link("Move in").focus();
+    altUp();
+    unmount();
+    await waitFor(() => expect(sent).toHaveLength(1), { timeout: 250 });
+  });
+
+  it("two quick moves go one at a time, each with the group it shows in", async () => {
+    const { sent, refuse } = await setup();
+    const { wait, open } = gate();
+    refuse.wait = wait;
+    link("Kitchen").focus();
+    altUp();
+    link("Utilities and accounts").focus();
+    altUp();
+    altUp();
+    expect(shown().slice(2, 6)).toEqual([
+      "Roof",
+      "Move in",
+      "Utilities and accounts",
+      "Kitchen",
+    ]);
+    act(() => link("Roof").focus());
+    await waitFor(() => expect(sent).toHaveLength(1));
+    // The second waits for the first's answer.
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(sent).toHaveLength(1);
+    open();
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual({
+      title: "Utilities and accounts",
+      body: { group: groupOf("Roof"), before_id: idOf("Kitchen") },
+    });
+    await status(/^Utilities and accounts: Move-in · Must/);
+  });
+
+  it("beside a row shown in a group it has left, sends the group shown", async () => {
+    const { elsewhere, sent, user } = await setup();
+    const should = groupOf("Kitchen");
+    await elsewhere("Kitchen", { group: groupOf("Closing paperwork") });
+    await screen.findByRole("button", { name: "Sort again" });
+    link("Paint the bedrooms").focus();
+    altUp();
+    altUp();
+    altUp();
+    expect(at("Paint the bedrooms")).toBe(at("Kitchen") - 1);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].body).toEqual({ group: should, before_id: idOf("Kitchen") });
+    await user.click(screen.getByRole("button", { name: "Sort again" }));
+  });
+
+  it("a move that changed nothing shows no toast", async () => {
+    const { sent, refuse, user } = await setup();
+    refuse.same = true;
+    await user.click(grip("Move in"));
+    await user.click(screen.getByRole("menuitem", { name: /^Move up/ }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await waitFor(() => expect(at("Move in")).toBe(at("Roof") + 1));
+    expect(screen.queryByText(/^Move in: /)).toBeNull();
+  });
+
+  it("focus follows the row as the Undo key takes it back to its group", async () => {
+    await setup();
+    link("Kitchen").focus();
+    altUp();
+    await status(/^Kitchen: Move-in · Must/);
+    undoKey();
+    await status("Kitchen: undone");
+    expect(at("Kitchen")).toBe(at("Move in") + 1);
+    expect(link("Kitchen")).toHaveFocus();
+  });
+
+  it("a refused move takes the server's order", async () => {
+    const { refuse, user } = await setup();
+    const before = shown();
+    refuse.message = "Roof is not in that group; reload the list";
+    await user.click(grip("Move in"));
+    await user.click(screen.getByRole("menuitem", { name: /^Move up/ }));
+    expect(at("Move in")).toBeLessThan(at("Roof"));
+    expect(await status(`Move in: ${refuse.message}`)).toBeVisible();
+    expect(shown()).toEqual(before);
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("a refusal takes the server's order while another person's move is held too", async () => {
+    const { elsewhere, refuse, user } = await setup();
+    await elsewhere("Roof", { group: groupOf("Kitchen") });
+    await screen.findByRole("button", { name: "Sort again" });
+    refuse.message = "Move in is not in that group; reload the list";
+    await user.click(grip("Kitchen"));
+    await user.click(screen.getByRole("menuitem", { name: /^Move down/ }));
+    await status(`Kitchen: ${refuse.message}`);
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Sort again" })).toBeNull(),
+    );
+    expect(shown().slice(2, 6)).toEqual([
+      "Move in",
+      "Kitchen",
+      "Utilities and accounts",
+      "Roof",
+    ]);
+  });
+
+  it("leaves another person's move behind Sort again", async () => {
+    const { elsewhere, user } = await setup();
+    await elsewhere("Roof", { group: groupOf("Kitchen") });
+    const again = await screen.findByRole("button", { name: "Sort again" });
+    expect(at("Roof")).toBeLessThan(at("Move in"));
+    await user.click(grip("Utilities and accounts"));
+    await user.click(screen.getByRole("menuitem", { name: /^Move up/ }));
+    await status(/^Utilities and accounts: moved/);
+    expect(at("Roof")).toBeLessThan(at("Move in"));
+    await user.click(again);
+    expect(at("Roof")).toBe(at("Kitchen") + 1);
+  });
+
+  it("the menu says where each move lands, and Move to… lists every other group", async () => {
+    const { sent, user } = await setup();
+    await user.click(grip("Roof"));
+    const items = screen.getAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual([
+      "Move upAlt+↑Close · Must",
+      "Move downAlt+↓After Move in",
+      "Move to…",
+    ]);
+    await user.click(items[2]);
+    const dialog = await screen.findByRole("dialog", { name: "Move Roof to" });
+    const box = await within(dialog).findByRole("combobox");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(box).toHaveFocus();
+    await user.type(box, "must");
+    const options = within(dialog).getAllByRole("option");
+    expect(options.map((o) => o.textContent)).not.toContain("Move-in · Must");
+    await user.click(
+      within(dialog).getByRole("option", { name: "Later · Must" }),
+    );
+    expect(await status(/^Roof: Later · Must/)).toBeVisible();
+    expect(sent[0].body).not.toHaveProperty("before_id");
+    expect(shown().at(-1)).toBe("Roof");
+    expect(grip("Roof")).toHaveFocus();
+  });
+
+  it("a step moved to another expanded project shows there, and Undo brings it back", async () => {
+    const { user } = await setup();
+    for (const title of ["Roof", "Kitchen"]) {
+      await user.click(screen.getByRole("button", { name: `Steps: ${title}` }));
+    }
+    const step = "Tear off and replace";
+    await screen.findByRole("rowheader", { name: step });
+    await screen.findByRole("rowheader", { name: "Order cabinet handles" });
+    const before = shown();
+    await user.click(grip(step));
+    await user.click(screen.getByRole("menuitem", { name: "Move to…" }));
+    const box = await screen.findByRole("combobox");
+    await user.type(box, "kit");
+    await user.click(screen.getByRole("option", { name: "Kitchen" }));
+    expect(await status(/^Tear off and replace: Kitchen/)).toBeVisible();
+    expect(at(step)).toBe(at("Utilities and accounts") - 1);
+    expect(grip(step)).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Sort again" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await status(`${step}: undone`);
+    expect(shown()).toEqual(before);
+  });
+
+  it("a step on its way to a project that does not show it fades in its place, the second of two as well", async () => {
+    const { sent, refuse, user } = await setup({ project: idOf("Roof") });
+    const { wait, open } = gate();
+    refuse.wait = wait;
+    const before = shown();
+    const steps = [
+      "Tear off and replace",
+      "Photograph the attic before work starts",
+    ];
+    for (const step of steps) {
+      await user.click(grip(step));
+      await user.click(screen.getByRole("menuitem", { name: "Move to…" }));
+      await user.type(await screen.findByRole("combobox"), "kit");
+      await user.click(screen.getByRole("option", { name: "Kitchen" }));
+    }
+    expect(shown()).toEqual(before);
+    for (const step of steps) expect(rowOf(step)).toHaveClass("opacity-40");
+    expect(rowOf("Book a start date")).not.toHaveClass("opacity-40");
+    expect(sent).toHaveLength(1);
+    open();
+    await status(/^Photograph the attic before work starts: Kitchen/);
+    expect(shown()).toEqual(before.filter((t) => !steps.includes(t ?? "")));
+  });
+
+  it("Move to… a folded group unfolds it", async () => {
+    const { user } = await setup();
+    const fold = () => screen.getByRole("button", { name: /^Year 1, / });
+    await user.click(fold());
+    await user.click(grip("Roof"));
+    await user.click(screen.getByRole("menuitem", { name: "Move to…" }));
+    await user.type(await screen.findByRole("combobox"), "year sho");
+    await user.click(screen.getByRole("option", { name: "Year 1 · Should" }));
+    expect(fold()).toHaveAttribute("aria-expanded", "true");
+    expect(grip("Roof")).toHaveFocus();
+    await status(/^Roof: Year 1 · Should/);
+  });
+
+  it("a step's keys stop at its project's edge", async () => {
+    const { sent, user } = await setup();
+    await user.click(screen.getByRole("button", { name: "Steps: Roof" }));
+    const first = "Book a start date";
+    await screen.findByRole("rowheader", { name: first });
+    link(first).focus();
+    altUp();
+    expect(await status(`${first}: first in Roof`)).toBeInTheDocument();
+    expect(sent).toEqual([]);
+  });
+});
+
+describe("a table that does not drag now", () => {
+  it("a sorted table greys the grips and opens no menu", async () => {
+    const { sent, user } = await setup({ sort: "due" });
+    expect(grip("Roof")).toHaveAttribute("aria-disabled", "true");
+    expect(grip("Roof")).toHaveAttribute("tabindex", "-1");
+    await user.click(grip("Roof"));
+    expect(screen.queryByRole("menu")).toBeNull();
+    link("Roof").focus();
+    altUp();
+    await screen.findByText("Sorted by Due", { selector: "[role=status]" });
+    // Its projects' steps do not drag either, and say so alike.
+    await user.click(screen.getByRole("button", { name: "Steps: Roof" }));
+    await screen.findByRole("rowheader", { name: "Book a start date" });
+    expect(grip("Book a start date")).toHaveAttribute("aria-disabled", "true");
+    expect(sent).toEqual([]);
+  });
+});

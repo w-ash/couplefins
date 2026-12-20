@@ -22,7 +22,6 @@ import { PageError, PageLoading } from "@/components/PageStates";
 import { useAnnounce } from "@/hooks/useAnnounce";
 import { useScrollRestore } from "@/hooks/useScrollRestore";
 import { useSearchParam } from "@/hooks/useSearchParam";
-import { SORT_AGAIN } from "@/hooks/useStableOrder";
 import { cn } from "@/lib/cn";
 import { W } from "@/lib/home-words";
 import { type CellActions, CellActionsProvider } from "./cells";
@@ -39,7 +38,10 @@ import {
   useListOrder,
   useLoadOnReach,
 } from "./listParts";
+import { ProjectSteps } from "./ProjectSteps";
 import { AddRow, TableRow } from "./TableRow";
+import { type Moves, useMoves } from "./useMoves";
+import { type DropLine, useRowDrag } from "./useRowDrag";
 import {
   type ColumnLayout,
   isLead,
@@ -68,8 +70,11 @@ export interface HomeTableProps {
   onAction: (row: RowOut, action: ActionOut) => void;
   /** Whether a row's action is being sent; its control shows it pending. */
   busy?: (row: RowOut, action: ActionOut) => boolean;
-  /** Opens the page's way to add a record, to a group or (null) from the empty state. */
-  onAdd?: (group: GroupOut | null) => void;
+  /**
+   * Opens the page's way to add a record, to a group or (null) from the empty state;
+   * `type` when it is not what the page adds: a step of a project's row.
+   */
+  onAdd?: (group: GroupOut | null, type?: "task") => void;
   /** What the empty state's Add makes, when the page makes one: "task". */
   addType?: string;
   /** The page's nav icon, for the empty state. */
@@ -112,7 +117,7 @@ function Pane({
       <div
         ref={scroller}
         data-home-pane
-        className="h-full overflow-auto px-6 pb-20 [scrollbar-gutter:stable]"
+        className="relative h-full overflow-auto px-6 pb-20 [scrollbar-gutter:stable]"
       >
         {children}
       </div>
@@ -191,6 +196,7 @@ function LoadedTable({
 }: HomeTableProps & { read: ListResponse }) {
   const announce = useAnnounce();
   const layout = useTableLayout(kind);
+  const { expanded, setExpanded } = layout;
   const scrollerRef = useRef<HTMLDivElement>(null);
   const avail = useContentWidth(scrollerRef);
   useScrollRestore(scrollerRef, "pane", avail !== null);
@@ -201,18 +207,40 @@ function LoadedTable({
   useLayoutEffect(() => {
     handlers.current = { hrefOf, onOpen, onAction };
   });
+  const isFolded = (g: GroupOut) => layout.isFolded(read.group, g);
+  /** Unfolds the group a row moves to from its menu, so it shows there. */
+  const unfold = (key: string) => {
+    const to = read.groups.find((g) => g.key === key);
+    const top = read.groups.find((g) => g.key === (to?.parent_key ?? key));
+    if (top && isFolded(top)) layout.setFolded(read.group, [top], false);
+  };
+  const moves = useMoves(scrollerRef, read, unfold);
+  const { mover } = moves;
   const actions = useMemo<CellActions>(
     () => ({
       hrefOf: (link) => handlers.current.hrefOf(link),
       onOpen: (link) => handlers.current.onOpen(link),
       onAction: (row, action) => handlers.current.onAction(row, action),
       busy,
+      expanded,
+      onExpand: ({ id }) =>
+        setExpanded((ids) =>
+          ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id],
+        ),
+      mover,
     }),
-    [busy],
+    [busy, expanded, setExpanded, mover],
   );
 
   const resetKey = listKey(read);
-  const order = useListOrder(read);
+  const [table, setTable] = useState<HTMLTableElement | null>(null);
+  // Its rows drag while it shows its own order.
+  const drags = read.reorders && !read.sorted_words;
+  const drag = useRowDrag(scrollerRef, table, moves, drags);
+  const order = useListOrder(read, moves, {
+    isFolded,
+    dragged: drag.dragged?.id,
+  });
 
   // The columns shown at this width and their widths, a drag's width among them; a
   // column dropped before returns only with room to spare.
@@ -274,7 +302,7 @@ function LoadedTable({
     if (revealed.current || at < 0 || !scroller) return;
     revealed.current = true;
     const group = read.groups[at];
-    if (layout.isFolded(read.group, group)) {
+    if (isFolded(group)) {
       layout.setFolded(read.group, [group], false);
     }
     requestAnimationFrame(() => {
@@ -317,7 +345,7 @@ function LoadedTable({
   });
   const refocus = useRef(false);
   useLayoutEffect(() => {
-    if (!refocus.current || order.stale) return;
+    if (!refocus.current || moves.stale) return;
     refocus.current = false;
     const scroller = scrollerRef.current;
     if (!scroller) return;
@@ -329,7 +357,7 @@ function LoadedTable({
   });
   const sortAgain = () => {
     refocus.current = document.activeElement === pillRef.current;
-    order.sortAgain();
+    moves.sortAgain();
   };
 
   // The next page loads once each time the foot scrolls near; while the foot stays in
@@ -369,9 +397,9 @@ function LoadedTable({
   const sortOut = read.controls.sorts.find((s) => s.key === read.sort);
   const density = layout.density;
   const colSpan = visible.length;
-  const lead = visible.some(isLead);
+  const lead = visible.find(isLead);
 
-  const pill = order.stale && (
+  const pill = moves.stale && (
     <button
       ref={pillRef}
       type="button"
@@ -379,7 +407,7 @@ function LoadedTable({
       className="absolute left-1/2 z-[25] flex h-8 -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-card px-3 text-sm font-medium text-foreground shadow-sm hover:bg-muted"
     >
       <ArrowDownUp aria-hidden className="size-4" />
-      {SORT_AGAIN}
+      {W["sort_again.button"]}
     </button>
   );
 
@@ -395,6 +423,8 @@ function LoadedTable({
         )}
         {avail !== null && (
           <table
+            ref={setTable}
+            onBlur={moves.onBlur}
             aria-labelledby={labelledBy}
             aria-busy={changing || undefined}
             style={{
@@ -451,16 +481,20 @@ function LoadedTable({
               <Groups
                 groups={order.groups}
                 columns={visible}
-                lead={lead}
+                leadWidth={lead ? widthShown(lead) : 0}
+                expanded={lead ? expanded : []}
                 density={density}
                 openId={openId ?? null}
                 bodyId={bodyId}
-                isFolded={(g) => layout.isFolded(read.group, g)}
+                isFolded={isFolded}
                 onFold={(g, folded) =>
                   layout.setFolded(read.group, [g], folded)
                 }
                 onAdd={onAdd}
                 groupFoot={groupFoot}
+                moves={moves}
+                drag={drag}
+                off={read.reorders ? read.sorted_words : null}
               />
             )}
             {read.next_cursor && (
@@ -483,8 +517,22 @@ function LoadedTable({
           </table>
         )}
         {after}
+        {drag.line && <DropMark line={drag.line} />}
       </Pane>
     </CellActionsProvider>
+  );
+}
+
+/** The line where a dragged row would land, under the stuck headers. */
+function DropMark({ line }: { line: DropLine }) {
+  return (
+    <div
+      data-drop-line
+      style={line}
+      className="pointer-events-none absolute z-[5] -mt-px h-0.5 bg-primary"
+    >
+      <span className="absolute top-1/2 left-0 size-2 -translate-1/2 rounded-full border-2 border-primary bg-background" />
+    </div>
   );
 }
 
@@ -492,7 +540,8 @@ function LoadedTable({
 function Groups({
   groups,
   columns,
-  lead,
+  leadWidth,
+  expanded,
   density,
   openId,
   bodyId,
@@ -500,33 +549,60 @@ function Groups({
   onFold,
   onAdd,
   groupFoot,
+  moves,
+  drag: { dragged, taking },
+  off,
 }: {
   groups: TopGroup[];
   columns: ColumnOut[];
-  lead: boolean;
+  /** The lead column's width in px; 0 with none. */
+  leadWidth: number;
+  /** The ids of the projects that show their steps. */
+  expanded: string[];
   density: "compact" | "comfortable";
   openId: string | null;
   bodyId: string;
   isFolded: (group: GroupOut) => boolean;
   onFold: (group: GroupOut, folded: boolean) => void;
-  onAdd?: (group: GroupOut) => void;
+  onAdd?: HomeTableProps["onAdd"];
   groupFoot?: (group: GroupOut) => ReactNode;
+  moves: Moves;
+  drag: ReturnType<typeof useRowDrag>;
+  /** Why rows that can be ordered do not drag now. */
+  off: string | null;
 }) {
   const colSpan = columns.length;
+  const lead = leadWidth > 0;
   // The title's text starts after the lead and its cell padding.
-  const indent = (lead ? 36 : 0) + 8;
+  const indent = leadWidth + 8;
 
   // A body's id carries its group's place; a key need not be a valid id.
   const body = (at: number) => `${bodyId}-${at}`;
   const rowsOf = (rows: RowOut[]) =>
     rows.map((row) => (
-      <TableRow
-        key={row.id}
-        row={row}
-        columns={columns}
-        open={row.id === openId}
-        density={density}
-      />
+      <Fragment key={row.id}>
+        <TableRow
+          row={row}
+          columns={columns}
+          open={row.id === openId}
+          density={density}
+          grip={off ?? !!row.can_drag}
+          dimmed={row.id === dragged?.id || moves.leaving.includes(row.id)}
+          taking={row.id === taking}
+        />
+        {row.has_children && expanded.includes(row.id) && (
+          <ProjectSteps
+            project={row}
+            columns={columns}
+            density={density}
+            openId={openId}
+            onAdd={onAdd && ((group) => onAdd(group, "task"))}
+            moves={moves}
+            off={off}
+            dragged={dragged}
+          />
+        )}
+      </Fragment>
     ));
   const foot = (group: GroupOut) => {
     const shown = groupFoot?.(group);
@@ -559,6 +635,7 @@ function Groups({
         folded={folded}
         onToggle={() => onFold(group, !folded)}
         controls={kids ? kids.map((k) => body(k.at)).join(" ") : body(at)}
+        taking={group.key === taking}
       />
     );
     if (!kids) {
@@ -582,6 +659,8 @@ function Groups({
                 group={kid.group}
                 colSpan={colSpan}
                 indent={indent}
+                empty={kid.rows.length === 0}
+                taking={kid.group.key === taking}
               />
               {rowsOf(kid.rows)}
               {addRow(kid.group, kid.adds)}

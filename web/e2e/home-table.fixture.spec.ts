@@ -102,7 +102,7 @@ test.describe("the table", () => {
     expect((await box(page, "tr[data-row-id]")).height).toBe(36);
     expect((await box(page, "th[scope=rowgroup]")).height).toBe(52);
     const lead = await box(page, "tr[data-row-id] td");
-    const mark = await box(page, "tr[data-row-id] td button");
+    const mark = await box(page, 'tr[data-row-id] [aria-label^="Mark done"]');
     expect(lead.width).toBe(36);
     expect([mark.left - lead.left, mark.left - lead.left + mark.width]).toEqual(
       [6, 30],
@@ -279,8 +279,9 @@ test.describe("the table at every width", () => {
     await open(page, "tasks-open-row");
     const roof = () =>
       page
-        .locator("tbody")
-        .first()
+        .locator("tbody", {
+          has: page.getByRole("button", { name: /^Roof, / }),
+        })
         .locator("th[scope=row]")
         .evaluateAll((ths) => ths.map((th) => th.textContent));
     await page.getByRole("button", { name: "Due", exact: true }).click();

@@ -2,11 +2,13 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ListChecks } from "lucide-react";
 import { type ComponentProps, StrictMode, useEffect } from "react";
-import { MemoryRouter, useLocation } from "react-router";
+import { useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ListResponse } from "@/api/generated/model";
+import type { ListResponse, RowOut } from "@/api/generated/model";
 import { AnnounceProvider, useAnnounce } from "@/hooks/useAnnounce";
 import { emptyRead, listRead, withRow } from "@/test/home/builders";
+import { ListProviders } from "@/test/home/ListProviders";
+import { rowTitle } from "./cells";
 import { HomeTable } from "./HomeTable";
 import { TableToolbar } from "./TableToolbar";
 
@@ -20,7 +22,7 @@ type Props = Partial<ComponentProps<typeof HomeTable>>;
 
 function Page({ read, ...props }: Props) {
   return (
-    <AnnounceProvider>
+    <>
       <h1 id="page-title">Tasks</h1>
       <TableToolbar read={read} kind={KIND} page="tasks" />
       <HomeTable
@@ -35,15 +37,15 @@ function Page({ read, ...props }: Props) {
         {...props}
       />
       <Search />
-    </AnnounceProvider>
+    </>
   );
 }
 
 function setup(props: Props = {}, url = "/home/tasks") {
   const view = render(
-    <MemoryRouter initialEntries={[url]}>
+    <ListProviders url={url}>
       <Page {...props} />
-    </MemoryRouter>,
+    </ListProviders>,
   );
   return {
     ...view,
@@ -51,9 +53,9 @@ function setup(props: Props = {}, url = "/home/tasks") {
     search: () => screen.getByTestId("search").textContent ?? "",
     rerenderWith: (next: Props) =>
       view.rerender(
-        <MemoryRouter initialEntries={[url]}>
+        <ListProviders url={url}>
           <Page {...next} />
-        </MemoryRouter>,
+        </ListProviders>,
       ),
   };
 }
@@ -74,6 +76,9 @@ afterEach(() => {
 const house = listRead("tasks");
 const keyOf = (label: string) =>
   house.groups.find((g) => g.label === label)?.key ?? "";
+/** The house's row titled `title`. */
+const houseRow = (title: string) =>
+  house.rows.find((r) => rowTitle(r) === title) as RowOut;
 const headers = () =>
   screen.getAllByRole("columnheader").map((h) => h.textContent);
 const rowOf = (title: string) =>
@@ -326,10 +331,12 @@ describe("groups", () => {
     await user.click(screen.getByRole("button", { name: "Group" }));
     await user.click(screen.getByRole("menuitem", { name: "Fold all" }));
     const table = within(within(container).getByRole("table"));
-    expect(table.getAllByRole("button", { expanded: false })).toHaveLength(6);
+    const folds = (expanded: boolean) =>
+      table.queryAllByRole("button", { expanded, name: /, \d+$/ });
+    expect(folds(false)).toHaveLength(6);
     await user.click(screen.getByRole("button", { name: "Group" }));
     await user.click(screen.getByRole("menuitem", { name: "Unfold all" }));
-    expect(table.queryAllByRole("button", { expanded: false })).toHaveLength(0);
+    expect(folds(false)).toHaveLength(0);
     expect(stored("folds:tasks")).toEqual({});
   });
 
@@ -341,7 +348,7 @@ describe("groups", () => {
 });
 
 describe("rows", () => {
-  it("hold two Tab stops in a task row: the circle and the title", () => {
+  it("hold three Tab stops in a task row: the grip, the circle and the title", () => {
     setup({ read: house });
     const row = rowOf("Book a start date");
     const stops = [
@@ -349,13 +356,17 @@ describe("rows", () => {
     ];
     expect(
       stops.map((s) => s.getAttribute("aria-label") ?? s.textContent),
-    ).toEqual(["Mark done: Book a start date", "Book a start date"]);
+    ).toEqual([
+      "Move Book a start date",
+      "Mark done: Book a start date",
+      "Book a start date",
+    ]);
   });
 
   it("open the record from anywhere but a control, and a row with no link opens nothing", async () => {
     const onOpen = vi.fn();
     const onAction = vi.fn();
-    const noLink = withRow(house, house.rows[1].id, (r) => ({
+    const noLink = withRow(house, houseRow("Tear off and replace").id, (r) => ({
       ...r,
       link: null,
     }));
@@ -363,7 +374,7 @@ describe("rows", () => {
 
     const row = rowOf("Book a start date");
     await user.click(within(row).getByText("Roof", { selector: "span" }));
-    expect(onOpen).toHaveBeenCalledWith(house.rows[0].link);
+    expect(onOpen).toHaveBeenCalledWith(houseRow("Book a start date").link);
     await user.click(within(row).getByRole("button", { name: /^Mark done:/ }));
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(onOpen).toHaveBeenCalledTimes(1);
@@ -385,10 +396,12 @@ describe("rows", () => {
     );
   });
 
-  it("draw a decision as a diamond with no button", () => {
+  it("draw a decision as a diamond with no button but its grip", () => {
     setup({ read: listRead("decisions") });
     const row = rowOf("Countertop");
-    expect(within(row).queryByRole("button")).toBeNull();
+    expect(within(row).getByRole("button")).toHaveAccessibleName(
+      "Move Countertop",
+    );
     expect(row.firstElementChild).toHaveTextContent("Decision");
     expect(row.querySelector(".rotate-45")).toHaveClass("border-warning");
   });
@@ -422,10 +435,12 @@ describe("rows", () => {
     expect(onAction).toHaveBeenCalledWith(row, row?.toggle);
 
     const proposal = rowOf("Insulate the attic while the roof is open");
-    expect(within(proposal).queryByRole("button")).toBeNull();
-    expect(proposal.querySelector(".border-dashed")).toHaveAttribute(
-      "aria-hidden",
-    );
+    expect(
+      within(proposal).queryByRole("button", { name: /^Mark done/ }),
+    ).toBeNull();
+    expect(
+      proposal.querySelector("[aria-hidden] .border-dashed"),
+    ).not.toBeNull();
   });
 
   it("carry the full words as a title where they may be cut", () => {
@@ -459,7 +474,8 @@ describe("the held order", () => {
   it("keeps a changed row in place, then Sort again takes the server's order", async () => {
     const { user, rerenderWith } = setup({ read: house });
     const roof = keyOf("Roof");
-    const [first, ...rest] = house.rows;
+    const first = houseRow("Book a start date");
+    const rest = house.rows.filter((r) => r !== first);
     const moved: ListResponse = {
       ...house,
       rows: [
@@ -472,9 +488,13 @@ describe("the held order", () => {
       ],
     };
     rerenderWith({ read: moved });
+    const roofTitles = house.rows
+      .filter((r) => r.group_key === roof)
+      .map(rowTitle);
     const titles = () =>
       [...document.querySelectorAll("th[scope=row]")]
         .map((r) => r.textContent)
+        .filter((title) => roofTitles.includes(title ?? ""))
         .slice(0, 2);
     expect(titles()).toEqual(["Book a start date", "Tear off and replace"]);
     expect(
@@ -506,7 +526,7 @@ describe("the held order", () => {
     rerenderWith({
       read: {
         ...house,
-        rows: house.rows.filter((r) => r.id !== house.rows[0].id),
+        rows: house.rows.filter((r) => r !== houseRow("Book a start date")),
       },
     });
     expect(

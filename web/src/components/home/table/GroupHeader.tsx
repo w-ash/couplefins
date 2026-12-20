@@ -3,10 +3,12 @@ import { ExpandChevron } from "@/components/ExpandChevron";
 import { cn } from "@/lib/cn";
 import { Progress } from "./cells";
 import { GroupLabel, groupColorClasses } from "./GroupLabel";
+import { TAKING } from "./TableRow";
 
 /**
  * A first-level group's header row: the fold button around its name, its count, "Now",
- * its meta and its progress. It sticks under the column header.
+ * its meta and its progress. It sticks under the column header, over the grips of the
+ * rows that scroll under it. `taking`: a drop would go in it.
  */
 export function GroupHeader({
   group,
@@ -14,6 +16,7 @@ export function GroupHeader({
   folded,
   onToggle,
   controls,
+  taking,
 }: {
   group: GroupOut;
   colSpan: number;
@@ -21,15 +24,18 @@ export function GroupHeader({
   onToggle: () => void;
   /** The ids of the group's row bodies, while they show. */
   controls: string;
+  taking: boolean;
 }) {
   return (
-    <tr>
+    <tr data-group-key={group.key}>
       <th
         colSpan={colSpan}
         scope="rowgroup"
         className={cn(
-          "sticky top-8 z-10 border-b-2 bg-background pt-4.5 pr-1 pb-2 pl-0.5 text-left font-normal",
+          "sticky top-8 z-10 border-b-2 pt-4.5 pr-1 pb-2 pl-0.5 text-left font-normal",
+          OVER_GRIPS,
           groupColorClasses(group.color).border,
+          taking ? TAKING : "bg-background",
         )}
       >
         <div className="flex min-w-0 items-center gap-2.5">
@@ -71,42 +77,40 @@ export function GroupHeader({
   );
 }
 
+/** Covers the pane's margin beside a stuck header, where the rows' grips show. */
+export const OVER_GRIPS =
+  "before:absolute before:inset-y-0 before:right-full before:w-6 before:bg-background";
+
 /** A second-level group's look: small capitals over its rows. */
 export const SUB_GROUP_CLASS =
-  "pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground";
-
-/** A second-level group's name: its label, then its count. */
-export function SubGroupName({ group }: { group: GroupOut }) {
-  return (
-    <>
-      {group.label}
-      <span className="ml-2 font-medium tracking-normal tabular-nums">
-        {group.count}
-      </span>
-    </>
-  );
-}
+  "pt-2.5 pb-1 text-[11px] leading-4 font-bold uppercase tracking-wider text-muted-foreground";
 
 /** A second-level group's header row: its name over its rows, at the title's text. */
 export function SubGroupHeader({
   group,
   colSpan,
   indent,
+  empty,
+  taking,
 }: {
   group: GroupOut;
   colSpan: number;
   /** Where the title's text starts, in px. */
   indent: number;
+  /** It has no rows, and shows as a place to drop one. */
+  empty: boolean;
+  /** A drop would go in it. */
+  taking: boolean;
 }) {
   return (
-    <tr>
+    <tr data-group-key={group.key} data-empty={empty || undefined}>
       <th
         colSpan={colSpan}
         scope="rowgroup"
         style={{ paddingLeft: indent }}
-        className={cn("text-left", SUB_GROUP_CLASS)}
+        className={cn("text-left", SUB_GROUP_CLASS, taking && TAKING)}
       >
-        <SubGroupName group={group} />
+        {group.label}
       </th>
     </tr>
   );

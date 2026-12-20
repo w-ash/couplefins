@@ -18,6 +18,7 @@ import {
 import { createPortal } from "react-dom";
 import { BottomSheet } from "@/components/BottomSheet";
 import { IconButton } from "@/components/IconButton";
+import { Tooltip } from "@/components/Tooltip";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useRovingFocus } from "@/hooks/useRovingFocus";
 import { cn } from "@/lib/cn";
@@ -195,12 +196,14 @@ function tabbables(root: HTMLElement): HTMLElement[] {
  * On desktop it mounts in a portal at a fixed position, so no clipping box cuts it, and
  * flips when it would cross the viewport's edge. Opening moves focus in: a menu or
  * listbox to its chosen item, else its first; a dialog to `initialFocus`, else its first
- * control. Escape closes it, returns focus to the trigger, and stops there.
+ * control. A change of `role` while open moves focus in again. Escape closes it, returns
+ * focus to the trigger, and stops there.
  */
 export function ResponsivePopover({
   trigger,
   triggerLabel,
   triggerClassName,
+  tooltip,
   disabled = false,
   role = "dialog",
   align = "start",
@@ -218,6 +221,8 @@ export function ResponsivePopover({
   /** aria-label for the trigger button — required when `trigger` has no visible text */
   triggerLabel?: string;
   triggerClassName?: string;
+  /** Words about the trigger button, in its tooltip. */
+  tooltip?: ReactNode;
   disabled?: boolean;
   /** The surface's role, also the trigger's `aria-haspopup`. */
   role?: PopoverRole;
@@ -280,15 +285,15 @@ export function ResponsivePopover({
   }, [open]);
 
   // On a phone the sheet's dialog focuses its first control itself; a menu needs its chosen item.
-  const movedIn = useRef(false);
+  const movedIn = useRef<PopoverRole | null>(null);
   useEffect(() => {
     if (!open) {
-      movedIn.current = false;
+      movedIn.current = null;
       return;
     }
     const body = isMobile ? sheetMenuRef.current : surfaceRef.current;
-    if (movedIn.current || !body || (!isMobile && !placed)) return;
-    movedIn.current = true;
+    if (movedIn.current === role || !body || (!isMobile && !placed)) return;
+    movedIn.current = role;
     const target =
       role === "dialog"
         ? (initialFocus?.current ?? tabbables(body)[0] ?? body)
@@ -374,28 +379,31 @@ export function ResponsivePopover({
       </div>
     );
 
+  const button = (
+    <button
+      ref={triggerRef}
+      type="button"
+      aria-label={triggerLabel}
+      aria-haspopup={role}
+      aria-expanded={open}
+      aria-controls={open ? popoverId : undefined}
+      disabled={disabled}
+      onClick={() => setOpen(!open)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowDown" && role !== "dialog" && !open) {
+          e.preventDefault();
+          setOpen(true);
+        }
+      }}
+      className={triggerClassName}
+    >
+      {trigger}
+    </button>
+  );
   return (
     <>
       <div>
-        <button
-          ref={triggerRef}
-          type="button"
-          aria-label={triggerLabel}
-          aria-haspopup={role}
-          aria-expanded={open}
-          aria-controls={open ? popoverId : undefined}
-          disabled={disabled}
-          onClick={() => setOpen(!open)}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown" && role !== "dialog" && !open) {
-              e.preventDefault();
-              setOpen(true);
-            }
-          }}
-          className={triggerClassName}
-        >
-          {trigger}
-        </button>
+        {tooltip ? <Tooltip content={tooltip}>{button}</Tooltip> : button}
       </div>
 
       {desktopOpen &&

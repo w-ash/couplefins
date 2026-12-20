@@ -372,3 +372,21 @@ describe("ResponsivePopover regressions", () => {
     ).toHaveFocus();
   });
 });
+
+it("describes its trigger by its tooltip, and focus returns to the trigger as without one", async () => {
+  const user = userEvent.setup();
+  render(
+    <ResponsivePopover
+      role="menu"
+      trigger="Sort"
+      tooltip="Drag, or press for a menu"
+    >
+      {() => <MenuItem onSelect={() => {}}>Due</MenuItem>}
+    </ResponsivePopover>,
+  );
+  const trigger = screen.getByRole("button", { name: "Sort" });
+  expect(trigger).toHaveAccessibleDescription("Drag, or press for a menu");
+  await user.click(trigger);
+  await user.click(screen.getByRole("menuitem", { name: "Due" }));
+  expect(trigger).toHaveFocus();
+});

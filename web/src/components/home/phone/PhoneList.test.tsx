@@ -2,12 +2,12 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ListChecks } from "lucide-react";
 import type { ComponentProps } from "react";
-import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
-import type { ListResponse } from "@/api/generated/model";
-import { AnnounceProvider } from "@/hooks/useAnnounce";
+import type { ListResponse, RowOut } from "@/api/generated/model";
+import { rowTitle } from "@/components/home/table/cells";
 import { emptyRead, listRead } from "@/test/home/builders";
+import { ListProviders } from "@/test/home/ListProviders";
 import { PhoneList } from "./PhoneList";
 
 type Props = Partial<ComponentProps<typeof PhoneList>>;
@@ -20,18 +20,16 @@ function setup(props: Props = {}) {
     onLoadMore: vi.fn(),
   };
   const view = (next: Props) => (
-    <MemoryRouter initialEntries={["/home/tasks"]}>
-      <AnnounceProvider>
-        <PhoneList
-          read={next.read}
-          kind="tasks"
-          emptyIcon={<ListChecks />}
-          addType="task"
-          {...calls}
-          {...next}
-        />
-      </AnnounceProvider>
-    </MemoryRouter>
+    <ListProviders url="/home/tasks">
+      <PhoneList
+        read={next.read}
+        kind="tasks"
+        emptyIcon={<ListChecks />}
+        addType="task"
+        {...calls}
+        {...next}
+      />
+    </ListProviders>
   );
   const { rerender } = render(view(props));
   return {
@@ -42,6 +40,9 @@ function setup(props: Props = {}) {
 }
 
 const house = listRead("tasks");
+/** The house's row titled `title`. */
+const houseRow = (title: string) =>
+  house.rows.find((r) => rowTitle(r) === title) as RowOut;
 const DOWN = new ApiError(409, "CONFLICT", "Down");
 const rowOf = (title: string) =>
   screen
@@ -86,7 +87,7 @@ describe("PhoneList", () => {
     expect(circle).toHaveClass("size-11");
     await user.click(circle);
     expect(onAction).toHaveBeenCalledWith(
-      expect.objectContaining({ id: house.rows[0].id }),
+      expect.objectContaining({ id: houseRow("Book a start date").id }),
       expect.objectContaining({ key: "done" }),
     );
   });
@@ -95,7 +96,8 @@ describe("PhoneList", () => {
     const { onAdd, user } = setup({ read: house });
     const fold = screen.getByRole("button", { name: /^Roof, \d+/ });
     expect(fold).toHaveAttribute("aria-expanded", "true");
-    await user.click(screen.getAllByRole("button", { name: "Add task" })[0]);
+    const roof = screen.getByRole("list", { name: "Roof" });
+    await user.click(within(roof).getByRole("button", { name: "Add task" }));
     expect(onAdd).toHaveBeenCalledWith(
       expect.objectContaining({ label: "Roof" }),
     );
@@ -137,9 +139,10 @@ describe("PhoneList", () => {
     const [first, second, ...rest] = house.rows;
     const moved: ListResponse = { ...house, rows: [second, first, ...rest] };
     rerenderWith({ read: moved });
-    expect(titles()).toEqual(["Book a start date", "Tear off and replace"]);
+    const shown = [rowTitle(first), rowTitle(second)];
+    expect(titles()).toEqual(shown);
     await user.click(screen.getByRole("button", { name: "Sort again" }));
-    expect(titles()).toEqual(["Tear off and replace", "Book a start date"]);
+    expect(titles()).toEqual(shown.reverse());
     expect(screen.queryByRole("button", { name: "Sort again" })).toBeNull();
   });
 
@@ -170,16 +173,14 @@ describe("PhoneList", () => {
 
   it("shows Clear filters while the address holds a filter", () => {
     render(
-      <MemoryRouter initialEntries={["/home/tasks?filter=who:alice"]}>
-        <AnnounceProvider>
-          <PhoneList
-            read={house}
-            kind="tasks"
-            onAction={() => {}}
-            emptyIcon={<ListChecks />}
-          />
-        </AnnounceProvider>
-      </MemoryRouter>,
+      <ListProviders url="/home/tasks?filter=who:alice">
+        <PhoneList
+          read={house}
+          kind="tasks"
+          onAction={() => {}}
+          emptyIcon={<ListChecks />}
+        />
+      </ListProviders>,
     );
     expect(screen.getByRole("button", { name: "Clear filters" })).toBeVisible();
   });
@@ -194,16 +195,14 @@ describe("PhoneList", () => {
       },
     };
     render(
-      <MemoryRouter initialEntries={["/home/tasks?filter=who:alice"]}>
-        <AnnounceProvider>
-          <PhoneList
-            read={filtered}
-            kind="tasks"
-            onAction={() => {}}
-            emptyIcon={<ListChecks />}
-          />
-        </AnnounceProvider>
-      </MemoryRouter>,
+      <ListProviders url="/home/tasks?filter=who:alice">
+        <PhoneList
+          read={filtered}
+          kind="tasks"
+          onAction={() => {}}
+          emptyIcon={<ListChecks />}
+        />
+      </ListProviders>,
     );
     expect(
       screen.getAllByRole("button", { name: "Clear filters" }),

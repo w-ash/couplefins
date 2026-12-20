@@ -9,10 +9,13 @@ import {
   type InitialEntry,
   RouterProvider,
 } from "react-router";
+import { rowTitle } from "@/components/home/table/cells";
+import { writeStored } from "@/hooks/useStoredState";
 import { AppLayout } from "@/layouts/AppLayout";
 import { useChatStore } from "@/lib/chat";
 import { HOME_ROOT } from "@/lib/navigation";
 import { HomeShell } from "@/pages/home/HomeShell";
+import { listRead } from "@/test/home/builders";
 import { IDS } from "@/test/home/record-builders";
 import { house, installApi } from "./home-api";
 import { buttonNamed, frames, useOnMount } from "./record-fixtures";
@@ -53,7 +56,7 @@ function Shell({
   /** Sets the house or the shell's state before the first draw. */
   setup?: () => void;
   /** What the person does once it has loaded, as a press. */
-  act?: () => void;
+  act?: () => unknown;
 }) {
   const [router] = useState(() => {
     installApi();
@@ -70,7 +73,7 @@ function Shell({
   });
   const pending = useOnMount(async () => {
     while (!ready.every((r) => document.querySelector(r))) await frames(1);
-    act?.();
+    await act?.();
   });
   return (
     <>
@@ -90,6 +93,63 @@ const page = (path: string) => () => (
 export const HomeTasks = page("tasks");
 export const HomeTasksPanel = () => <Shell entries={TASK_PANEL} ready={OPEN} />;
 export const HomeProjects = page("projects");
+/**
+ * Presses the first of `names`, then each next once it shows; one the layout does not
+ * have ends it.
+ */
+const pressEach =
+  (...names: string[]) =>
+  async () => {
+    for (const name of names) {
+      const button = [
+        ...document.querySelectorAll<HTMLElement>(
+          "main button, [role=menuitem]",
+        ),
+      ].find(
+        (b) => b.ariaLabel === name || b.textContent?.trim().startsWith(name),
+      );
+      if (!button) return;
+      button.click();
+      await frames(3);
+    }
+  };
+const projectsPage =
+  (act: () => unknown, search = "") =>
+  () => <Shell entries={[`${HOME_ROOT}/projects${search}`]} act={act} />;
+export const ProjectsMenu = projectsPage(pressEach("Move Roof"));
+export const ProjectsMoveTo = projectsPage(pressEach("Move Roof", "Move to…"));
+export const ProjectsToastMove = projectsPage(async () => {
+  await pressEach("Move Roof", "Move down")();
+  while (!buttonNamed("Undo")) await frames(1);
+});
+/** Sorted, with Roof's row hovered, so its grip shows. */
+export const ProjectsSorted = projectsPage(() => {
+  const row = document.querySelector<HTMLElement>(
+    `tr[data-row-id="${IDS.project}"]`,
+  );
+  if (row) row.dataset.shotHover = "";
+}, "?sort=due");
+/** The id of the project titled `title`. */
+const projectNamed = (title: string) =>
+  listRead("projects").rows.find((r) => rowTitle(r) === title)?.id ?? "";
+/** The control named `name` in the table, as a selector; the phone's list has no steps. */
+const named = (name: string) =>
+  `tr [aria-label="${name}"], ul:has(> li[data-row-id])`;
+export const ProjectsExpanded = () => (
+  <Shell
+    entries={[`${HOME_ROOT}/projects`]}
+    ready={[
+      named("Mark done: Book a start date"),
+      named("Mark done: Measure for the new counters"),
+    ]}
+    setup={() =>
+      writeStored(
+        "couplefins:home:expanded:projects",
+        ["Roof", "Kitchen"].map(projectNamed),
+      )
+    }
+  />
+);
 export const HomeDecisions = page("decisions");
 export const HomePeople = page("people");
 export const HomePlaces = page("places");
@@ -151,6 +211,7 @@ export const PhoneTasksEmpty = () => (
   />
 );
 export const PhoneProjects = page("projects");
+export const PhoneMove = ProjectsMenu;
 export const PhoneNeedsYou = page("needs-you");
 export const PhoneCaptures = page("captures");
 export const PhoneShellMore = () => (

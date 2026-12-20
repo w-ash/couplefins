@@ -13,7 +13,11 @@ import type {
   ItemStatus,
   ListResponse,
   NeedsYouResponse,
+  OrderGroupBody,
   PageCountOut,
+  PlacementOut,
+  Priority,
+  ReorderRequest,
   RowOut,
   SectionOut,
   SortOut,
@@ -158,6 +162,8 @@ const PROJECTS: Project[] = [
 ];
 
 export interface TaskSpec {
+  /** An id the task keeps wherever it goes; by default, its place's. */
+  id?: string;
   title: string;
   status: [string, Tone];
   /** A name, a firm, or null for no doer. */
@@ -565,6 +571,44 @@ const projectId = (title: string) => recordId(title, idOf(9, title));
 const phaseId = (name: string) => idOf(8, name);
 const partyId = (name: string) => idOf(7, name);
 const placeId = (name: string) => idOf(6, name);
+const numbered = (at: number) => `task-${String(at + 1).padStart(4, "0")}`;
+
+/** The order's groups, as the server sends them. */
+const stepGroup = (project: string): OrderGroupBody => ({
+  kind: "step",
+  parent_id: projectId(project),
+});
+const projectGroup = (
+  phase: string | null,
+  priority: Priority | null,
+): OrderGroupBody => ({
+  kind: "project",
+  phase_id: phase && phaseId(phase),
+  priority,
+});
+/** The priorities in order, then none, with their words. */
+const PRIORITIES: [Priority | null, string][] = [
+  ["must", "Must"],
+  ["should", "Should"],
+  ["could", "Could"],
+  ["wont", "Won't"],
+  [null, "No priority"],
+];
+/** A phase and priority group's key. */
+const priorityKey = (phase: string | null, priority: Priority | null) =>
+  `${phase ? phaseId(phase) : "none"}/${priority ?? "none"}`;
+
+/** Each row with its place in its order group, and whether it drags as the list reads. */
+function ordered(rows: RowOut[], drags: boolean): RowOut[] {
+  const next = new Map<string, number>();
+  return rows.map((row) => {
+    if (!row.reorder_group) return row;
+    const key = JSON.stringify(row.reorder_group);
+    const position = next.get(key) ?? 0;
+    next.set(key, position + 1);
+    return { ...row, position, can_drag: drags };
+  });
+}
 
 /** A state's key, as the server keys its status groups and filter. */
 const STATE_KEYS: Record<string, string> = {
@@ -667,8 +711,12 @@ function taskRow(
     type,
     link: { kind: type, id },
     group_key: group,
+    parent_id: projectId(spec.project),
+    depth: 1,
     done: !!spec.done,
     toggle,
+    // A settled step keeps its place.
+    reorder_group: spec.done ? null : stepGroup(spec.project),
     cells: Object.fromEntries(
       Object.entries(cells).filter(([, c]) => c !== undefined),
     ) as Record<string, CellOut>,
@@ -755,6 +803,8 @@ export interface ListOptions {
   pages?: number;
   /** Rows in place of the built ones. */
   tasks?: TaskSpec[];
+  /** Projects in place of the house's. */
+  projects?: ProjectSpec[];
   /** The record the read is narrowed to, by its id: a project's steps, a party's work. */
   scope?: { project?: string; party?: string; place?: string; phase?: string };
 }
@@ -788,6 +838,15 @@ const TASK_SORTS: SortOut[] = [
   asc("status", "Status"),
   asc("who", "Who"),
   desc("changed", "Changed"),
+];
+
+const TASK_GROUP_BYS = [
+  { key: "project", label: "Project" },
+  { key: "phase", label: "Phase" },
+  { key: "status", label: "Status" },
+  { key: "who", label: "Who" },
+  { key: "waits", label: "Waits on" },
+  { key: "none", label: "None" },
 ];
 
 /** The columns each grouping makes the same in every group. */
@@ -887,6 +946,19 @@ function partyGroups(
     : groups;
 }
 
+/** The projects named, once each, by phase, then priority, as every list orders them. */
+function byProjectOrder(titles: string[]): string[] {
+  const phases = Object.keys(PHASES);
+  const priorities = PRIORITIES.map(([, words]) => words);
+  const rank = (title: string) => {
+    const { phase, priority } = projectOf(title);
+    return (
+      phases.indexOf(phase) * priorities.length + priorities.indexOf(priority)
+    );
+  };
+  return [...new Set(titles)].sort((a, b) => rank(a) - rank(b));
+}
+
 /** The groups of a Tasks read under a grouping, in the server's order. */
 function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
   const count = (key: string) =>
@@ -960,6 +1032,7 @@ function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
           color: projectColor(title),
           add_label: "Add task",
           add_defaults: { parent_id: key },
+          reorder_group: stepGroup(title),
         }),
         ...(count("done")
           ? [group("done", "Done", count("done"), { folded: true })]
@@ -967,7 +1040,7 @@ function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
       ];
     }
     default:
-      return [...new Set(specs.map((s) => s.project))].map((title) => {
+      return byProjectOrder(specs.map((s) => s.project)).map((title) => {
         const key = projectId(title);
         const project = projectOf(title);
         const late = specs.filter(
@@ -981,6 +1054,7 @@ function taskGroups(groupBy: string, specs: TaskSpec[]): GroupOut[] {
               .join(" · ") || null,
           add_label: "Add task",
           add_defaults: { parent_id: key },
+          reorder_group: stepGroup(title),
         });
       });
   }
@@ -1040,6 +1114,14 @@ function tasksRead(options: ListOptions): ListResponse {
       ? TASK_SORTS.filter((s) => s.key === "due")
       : TASK_SORTS;
 
+  const reorders = view.sort === "order" && view.group === views[0].group;
+  const sortedWords =
+    sort !== view.sort
+      ? `Sorted by ${TASK_SORTS.find((s) => s.key === sort)?.label ?? sort}`
+      : reorders && groupBy !== view.group
+        ? `Grouped by ${TASK_GROUP_BYS.find((g) => g.key === groupBy)?.label ?? groupBy}`
+        : null;
+
   const keyOf = (spec: TaskSpec) => taskGroupKey(groupBy, spec);
   const groups = taskGroups(groupBy, specs);
   // Rows go in group order, as the server sends them, each group in the read's sort.
@@ -1054,12 +1136,15 @@ function tasksRead(options: ListOptions): ListResponse {
         (order.get(keyOf(a.spec)) ?? 0) - (order.get(keyOf(b.spec)) ?? 0),
     )
     .map(({ spec, i }) => {
-      const id = `task-${String(i + 1).padStart(4, "0")}`;
       // A long read repeats the house; only the house's own row is the record's.
       const own = i < HOUSE_TASKS.length;
-      return taskRow(spec, keyOf(spec), own ? recordId(spec.title, id) : id);
+      const id = own ? recordId(spec.title, numbered(i)) : numbered(i);
+      return taskRow(spec, keyOf(spec), spec.id ?? id);
     });
-  const loaded = options.pages ? all.slice(0, options.pages * PAGE_SIZE) : all;
+  const rows = ordered(all, reorders && !sortedWords);
+  const loaded = options.pages
+    ? rows.slice(0, options.pages * PAGE_SIZE)
+    : rows;
   const q = options.q ?? null;
   const active = options.filters ?? {};
 
@@ -1104,12 +1189,7 @@ function tasksRead(options: ListOptions): ListResponse {
           ? [{ key: "date", label: "Date" }]
           : [
               ...(steps ? [{ key: "steps", label: "Steps" }] : []),
-              { key: "project", label: "Project" },
-              { key: "phase", label: "Phase" },
-              { key: "status", label: "Status" },
-              { key: "who", label: "Who" },
-              { key: "waits", label: "Waits on" },
-              { key: "none", label: "None" },
+              ...TASK_GROUP_BYS,
             ],
       filters: [
         filter(
@@ -1156,11 +1236,8 @@ function tasksRead(options: ListOptions): ListResponse {
         ),
       ],
     },
-    reorders: view.sort === "order" && view.group === "project",
-    sorted_words:
-      sort !== view.sort
-        ? `Sorted by ${TASK_SORTS.find((s) => s.key === sort)?.label ?? sort}`
-        : null,
+    reorders,
+    sorted_words: sortedWords,
     empty: {
       title:
         q || Object.keys(active).length
@@ -1180,7 +1257,7 @@ interface ProjectSpec {
   due?: Words;
   waits?: Words;
   place?: string;
-  priority: string;
+  priority: Priority | null;
   phase: keyof typeof PHASES;
   progress?: [done: number, total: number];
 }
@@ -1200,7 +1277,7 @@ const HOUSE_PROJECTS: ProjectSpec[] = [
     due: late("Dec 15"),
     waits: "Get the insurer's list of fixes",
     place: "Back steps +2",
-    priority: "Must",
+    priority: "must",
     phase: "Close",
     progress: [3, 8],
   },
@@ -1210,7 +1287,7 @@ const HOUSE_PROJECTS: ProjectSpec[] = [
     health: ON_TRACK,
     who: "Bob",
     due: "Nov 28",
-    priority: "Must",
+    priority: "must",
     phase: "Close",
     progress: [5, 6],
   },
@@ -1222,9 +1299,9 @@ const HOUSE_PROJECTS: ProjectSpec[] = [
     due: "Feb 20",
     waits: "Book a start date",
     place: "Roof +1",
-    priority: "Must",
+    priority: "must",
     phase: "Move-in",
-    progress: [2, 7],
+    progress: [1, 7],
   },
   {
     title: "Move in",
@@ -1233,7 +1310,7 @@ const HOUSE_PROJECTS: ProjectSpec[] = [
     who: "Alice",
     due: "Feb 20",
     place: "Driveway",
-    priority: "Must",
+    priority: "must",
     phase: "Move-in",
     progress: [1, 6],
   },
@@ -1245,7 +1322,7 @@ const HOUSE_PROJECTS: ProjectSpec[] = [
     due: "Feb 27",
     waits: "Countertop",
     place: "Kitchen",
-    priority: "Should",
+    priority: "should",
     phase: "Move-in",
     progress: [1, 6],
   },
@@ -1255,7 +1332,7 @@ const HOUSE_PROJECTS: ProjectSpec[] = [
     health: UNKNOWN,
     who: "Bob",
     due: "Jan 10",
-    priority: "Should",
+    priority: "should",
     phase: "Move-in",
   },
   {
@@ -1266,7 +1343,7 @@ const HOUSE_PROJECTS: ProjectSpec[] = [
     due: "Jan 12",
     waits: "Bedroom colors",
     place: "Bedrooms",
-    priority: "Could",
+    priority: "could",
     phase: "Move-in",
   },
   {
@@ -1276,7 +1353,7 @@ const HOUSE_PROJECTS: ProjectSpec[] = [
     who: "Alice",
     waits: "Oak Fence Co",
     place: "Back fence",
-    priority: "Could",
+    priority: "could",
     phase: "After the refinance",
   },
   {
@@ -1286,7 +1363,7 @@ const HOUSE_PROJECTS: ProjectSpec[] = [
     who: "Bob",
     due: "Mar 15",
     place: "Bedrooms +3",
-    priority: "Should",
+    priority: "should",
     phase: "After the refinance",
   },
   {
@@ -1295,7 +1372,7 @@ const HOUSE_PROJECTS: ProjectSpec[] = [
     health: UNKNOWN,
     who: "Alice",
     place: "Roof",
-    priority: "Could",
+    priority: "could",
     phase: "Year 1",
   },
   {
@@ -1305,7 +1382,7 @@ const HOUSE_PROJECTS: ProjectSpec[] = [
     health: UNKNOWN,
     who: "Bob",
     place: "Basement",
-    priority: "Should",
+    priority: "should",
     phase: "Year 1",
   },
   {
@@ -1314,7 +1391,7 @@ const HOUSE_PROJECTS: ProjectSpec[] = [
     health: UNKNOWN,
     who: "Alice",
     place: "Yard",
-    priority: "Could",
+    priority: "could",
     phase: "Year 1",
   },
 ];
@@ -1327,7 +1404,22 @@ const PROJECT_SORTS: SortOut[] = [
   asc("title", "Project"),
 ];
 
-/** A Projects read of the invented house, grouped by phase. */
+/** Each sort's value of a project; a sort with none keeps the server's order. */
+const PROJECT_SORT_VALUES: Record<
+  string,
+  (spec: ProjectSpec) => string | number | null
+> = {
+  title: (p) => p.title.toLowerCase(),
+  due: (p) => dayOf(p.due),
+  // The furthest first.
+  progress: (p) => (p.progress ? -p.progress[0] / p.progress[1] : null),
+};
+
+/** The words of a priority. */
+const priorityWords = (priority: Priority | null) =>
+  PRIORITIES.find(([key]) => key === priority)?.[1] ?? "";
+
+/** A Projects read of the invented house, grouped by phase, then priority. */
 function projectsRead(options: ListOptions): ListResponse {
   const views: ViewOut[] = [
     {
@@ -1341,12 +1433,22 @@ function projectsRead(options: ListOptions): ListResponse {
     { key: "done", label: "Done", count: 2, sort: "closed", group: "none" },
   ];
   const sort = options.sort ?? "order";
+  const sortedWords =
+    sort === "order"
+      ? null
+      : `Sorted by ${PROJECT_SORTS.find((s) => s.key === sort)?.label ?? sort}`;
   const phase = options.scope?.phase;
-  const projects = phase
-    ? HOUSE_PROJECTS.filter((p) => phaseId(p.phase) === phase)
-    : HOUSE_PROJECTS;
-  const rows = projects.map((p, i): RowOut => {
-    const id = recordId(p.title, `project-${String(i + 1).padStart(4, "0")}`);
+  const { projects: all = HOUSE_PROJECTS, tasks = HOUSE_TASKS } = options;
+  const projects = phase ? all.filter((p) => phaseId(p.phase) === phase) : all;
+  const keys = Object.keys(PHASES).flatMap((name) =>
+    PRIORITIES.map(([priority]) => priorityKey(name, priority)),
+  );
+  const keyOf = (p: ProjectSpec) => priorityKey(p.phase, p.priority);
+  const built = sortedBy(projects, PROJECT_SORT_VALUES[sort]).sort(
+    (a, b) => keys.indexOf(keyOf(a)) - keys.indexOf(keyOf(b)),
+  );
+  const rows = built.map((p): RowOut => {
+    const id = projectId(p.title);
     const cells: Record<string, CellOut | undefined> = {
       title: { text: p.title },
       status: { text: p.status[0], tone: p.status[1] },
@@ -1355,7 +1457,7 @@ function projectsRead(options: ListOptions): ListResponse {
       due: cell(p.due),
       waits: cell(p.waits),
       place: cell(p.place),
-      priority: { text: p.priority },
+      priority: p.priority ? { text: priorityWords(p.priority) } : undefined,
       phase: { text: p.phase },
       progress: p.progress
         ? {
@@ -1373,18 +1475,22 @@ function projectsRead(options: ListOptions): ListResponse {
       id,
       type: "project",
       link: { kind: "project", id },
-      group_key: phaseId(p.phase),
+      group_key: keyOf(p),
+      depth: 0,
+      reorder_group: projectGroup(p.phase, p.priority),
+      child_reorder_group: stepGroup(p.title),
+      has_children: tasks.some((t) => t.project === p.title && !t.done),
       cells: Object.fromEntries(
         Object.entries(cells).filter(([, c]) => c !== undefined),
       ) as Record<string, CellOut>,
       meta: metaOf(cells.status, cells.who, cells.due),
     };
   });
-  const groups = Object.entries(PHASES).map(([name, phase]) => {
-    const mine = HOUSE_PROJECTS.filter((p) => p.phase === name);
+  const groups = Object.entries(PHASES).flatMap(([name, phase]) => {
+    const mine = all.filter((p) => p.phase === name);
     const done = mine.reduce((s, p) => s + (p.progress?.[0] ?? 0), 0);
     const total = mine.reduce((s, p) => s + (p.progress?.[1] ?? 0), 0);
-    return group(phaseId(name), name, mine.length, {
+    const head = group(phaseId(name), name, mine.length, {
       color: phase.color,
       meta: phase.dates || null,
       is_now: name === NOW_PHASE,
@@ -1399,6 +1505,20 @@ function projectsRead(options: ListOptions): ListResponse {
       add_label: "Add project",
       add_defaults: { phase_id: phaseId(name) },
     });
+    return [
+      head,
+      ...PRIORITIES.map(([priority, label]) =>
+        group(
+          priorityKey(name, priority),
+          label,
+          mine.filter((p) => p.priority === priority).length,
+          {
+            parent_key: head.key,
+            reorder_group: projectGroup(name, priority),
+          },
+        ),
+      ),
+    ];
   });
   return {
     kind: "projects",
@@ -1408,6 +1528,8 @@ function projectsRead(options: ListOptions): ListResponse {
     group: "phase",
     columns: finish(
       [
+        // A slot for the chevron, and one for the mark of a step under the project.
+        column("check", "", "check", 60, 60, null),
         column("title", "Project", "title", null, 240, null),
         column("status", "Status", "status", 104, 96, null),
         column("health", "Health", "status", 104, 96, 3),
@@ -1422,10 +1544,10 @@ function projectsRead(options: ListOptions): ListResponse {
         column("forecast", "Forecast", "date", 92, 80, 7, { hidden: true }),
       ],
       PROJECT_SORTS,
-      ["phase"],
+      ["phase", "priority"],
     ),
     groups,
-    rows,
+    rows: ordered(rows, !sortedWords),
     total: rows.length,
     next_cursor: null,
     controls: {
@@ -1459,16 +1581,100 @@ function projectsRead(options: ListOptions): ListResponse {
           "priority",
           "Priority",
           HOUSE_PROJECTS.map((p) => ({
-            value: p.priority.toLowerCase(),
-            label: p.priority,
+            value: p.priority ?? "none",
+            label: priorityWords(p.priority),
           })),
           options.filters ?? {},
         ),
       ],
     },
     reorders: true,
-    sorted_words: null,
+    sorted_words: sortedWords,
     empty: { title: "No open projects" },
+  };
+}
+
+/** The groups "Move to" offers, as the pickers send them: each phase and priority, then each open project. */
+export function placementsRead(): PlacementOut[] {
+  const placement = (
+    value: string,
+    label: string,
+    detail: string | null,
+    group: OrderGroupBody,
+  ): PlacementOut => ({
+    value,
+    label,
+    detail,
+    kind: group.kind,
+    color: null,
+    avatar: null,
+    group,
+  });
+  return [
+    ...[...Object.keys(PHASES), null].flatMap((name) =>
+      PRIORITIES.map(([priority, words]) =>
+        placement(
+          priorityKey(name, priority),
+          `${name ?? "No phase"} · ${words}`,
+          null,
+          projectGroup(name, priority),
+        ),
+      ),
+    ),
+    ...HOUSE_PROJECTS.map((p) =>
+      placement(projectId(p.title), p.title, p.phase, stepGroup(p.title)),
+    ),
+  ];
+}
+
+/** The house's projects and tasks in order, each task with the id it keeps as it moves. */
+export interface House {
+  projects: ProjectSpec[];
+  tasks: TaskSpec[];
+}
+
+export const newHouse = (): House => ({
+  projects: HOUSE_PROJECTS,
+  tasks: HOUSE_TASKS.map((t, i) => ({
+    ...t,
+    id: recordId(t.title, numbered(i)),
+  })),
+});
+
+/** The house with an item moved to a group, next to one of its items, else last in it. */
+export function moveInHouse(
+  house: House,
+  id: string,
+  { group, before_id, after_id }: ReorderRequest,
+): House {
+  const moved = <T>(all: T[], idOf: (item: T) => string, into: object): T[] => {
+    const others = all.filter((item) => idOf(item) !== id);
+    const item = all.find((item) => idOf(item) === id);
+    if (!item) return all;
+    const beside = others.findIndex(
+      (item) => idOf(item) === (before_id ?? after_id),
+    );
+    const at = beside < 0 ? others.length : beside + (before_id ? 0 : 1);
+    return [...others.slice(0, at), { ...item, ...into }, ...others.slice(at)];
+  };
+  if (group.kind === "step") {
+    const project = house.projects.find(
+      (p) => projectId(p.title) === group.parent_id,
+    )?.title;
+    return {
+      ...house,
+      tasks: moved(house.tasks, (t) => t.id ?? "", { project }),
+    };
+  }
+  const phase = Object.keys(PHASES).find(
+    (name) => phaseId(name) === group.phase_id,
+  );
+  return {
+    ...house,
+    projects: moved(house.projects, (p) => projectId(p.title), {
+      phase,
+      priority: group.priority,
+    }),
   };
 }
 
