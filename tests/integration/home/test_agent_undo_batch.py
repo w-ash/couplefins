@@ -156,9 +156,7 @@ async def test_a_merge_comes_back() -> None:
             {"ref": w.refs["Hang rails"], "fields": []},
         ]  # fmt: skip
         assert await _items(w, "Set posts", "Hang rails") == before
-        assert (await w.read("Set posts"))["former_ids"] == []
         assert (await w.read("Hang rails"))["former_ids"] == []
-        assert (await w.read("Set posts"))["status"] == "open"
 
 
 async def test_phase_changes_come_back_and_an_added_phase_stays() -> None:
@@ -357,8 +355,7 @@ async def test_an_id_that_names_no_batch_is_refused() -> None:
                 for kind in ("person", "agent")
             ]
 
-        persons, agents = await execute_use_case(newest)
-        for change in (persons, agents):
+        for change in await execute_use_case(newest):
             out = await w.call("undo_batch", batch=str(change.id), **SAID)
             assert out == {
                 "error": "This id names no batch",

@@ -986,7 +986,7 @@ async def _batch(
         for c in args.changes
     ]
     result = await _run(args, agent_apply_batch, ctx, steps)
-    # A dry run's changes are rolled back: their ids, and new phases', name nothing.
+    # A dry run's new phases are rolled back: their ids name nothing.
     unsaved = {
         str(r.record.id)
         for r in result.steps
@@ -1001,15 +1001,14 @@ async def _batch(
     }
 
 
-def _restored(record: RestoredRecord) -> dict[str, object]:
-    match record.record:
-        case Phase() as phase:
-            named: dict[str, object] = {
-                "phase": {"id": str(phase.id), "name": UserData(phase.name)}
-            }
-        case item:
-            named = {"ref": format_ref(item.ref)}
-    return {**named, "fields": _fields(record.fields)}
+def _named(phase: Phase) -> dict[str, object]:
+    return {"id": str(phase.id), "name": UserData(phase.name)}
+
+
+def _restored(restored: RestoredRecord) -> dict[str, object]:
+    r = restored.record
+    named = {"phase": _named(r)} if isinstance(r, Phase) else {"ref": format_ref(r.ref)}
+    return {**named, "fields": _fields(restored.fields)}
 
 
 async def _undo_batch(
@@ -1021,7 +1020,7 @@ async def _undo_batch(
         "outcome": _outcome(args.dry_run),
         "batch": str(args.batch),
         "restored": [_restored(r) for r in result.restored],
-        "left": [{"id": str(p.id), "name": UserData(p.name)} for p in result.left],
+        "left": [_named(p) for p in result.left],
         **await _links(args.dry_run),
     }
 
