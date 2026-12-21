@@ -24,7 +24,7 @@ item the filing made drops.
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
-from itertools import starmap
+from itertools import groupby, starmap
 from typing import Final, cast
 from uuid import UUID
 
@@ -35,6 +35,7 @@ from src.application.use_cases._shared.home_writes import (
     CAPTURE,
     CAPTURE_NOT_YOURS,
     ITEM,
+    PHASE,
     ChangeRecorder,
     WriteContext,
     apply_item_changes,
@@ -43,6 +44,7 @@ from src.application.use_cases._shared.home_writes import (
     lock_order,
     require_item_for_update,
 )
+from src.application.use_cases._shared.one_commit import one_commit
 from src.application.use_cases.home.decisions import reopen_decision
 from src.application.use_cases.home.items import (
     apply_move,
@@ -56,6 +58,7 @@ from src.application.use_cases.home.undo_records import (
     RECORDS,
     RecordsNow,
     adds_record,
+    call_changes,
     merge_of,
     moved_since,
     standing_values,
@@ -67,6 +70,7 @@ from src.domain.entities.home import (
     Capture,
     Change,
     Item,
+    Phase,
     by_write,
     descendants,
     format_ref,
@@ -74,7 +78,7 @@ from src.domain.entities.home import (
     owner_of,
     proposes,
 )
-from src.domain.exceptions import ForbiddenError, ValidationError
+from src.domain.exceptions import DomainError, ForbiddenError, ValidationError
 from src.domain.literals import parse_literal
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
@@ -377,7 +381,6 @@ async def undo_change(
     change = await _change(uow, change_id)
     if change.record_kind == CAPTURE and change.actor_kind == "person":
         return await _undo_handling(uow, ctx, change)
-    recorder = ChangeRecorder.start(ctx)
     person = ctx.actor.person_id
     own = (change.actor_kind, change.person_id) == ("person", person)
     if not (own or change.actor_kind == "agent") or change.state != "applied":
@@ -411,6 +414,23 @@ async def undo_change(
     decision = await _chosen_in(uow, write, item, items)
     if decision is not None:
         return await _undo_choice(uow, ctx, write[0], decision, items)
+    if not await _reverse(uow, ctx, item, write, undo):
+        return False
+    await uow.commit()
+    return True
+
+
+async def _reverse(
+    uow: UnitOfWorkProtocol,
+    ctx: WriteContext,
+    item: Item,
+    write: tuple[Change, ...],
+    undo: _Undo,
+) -> bool:
+    """Write the planned undo of a write to the item, a merge's through ``unmerge``, and
+    mark the write's changes undone. False, and nothing written, when anything moved
+    since. The caller commits."""
+    recorder = ChangeRecorder.start(ctx)
     # The kept item's former-ID change stays applied: it undoes with the unmerge of
     # the item merged into it, which finds it by that state.
     undone = [c for c in write if c.field != "former_ids"]
@@ -433,7 +453,6 @@ async def undo_change(
     await recorder.save(uow)
     for c in undone:
         await uow.changes.save(evolve(c, state="undone"))
-    await uow.commit()
     return True
 
 
@@ -630,6 +649,100 @@ async def _undo_other(
         if not (own or reviews(ctx.actor.person_id, item, items)):
             raise ForbiddenError("The item's owner undoes an agent's change on it")
     return await undo_write(uow, ctx, write)
+
+
+_CHANGED_SINCE: Final = "Changed since this batch, so nothing was undone"
+
+
+@define(frozen=True, slots=True)
+class BatchUndo:
+    """What ``undo_batch`` took back: each record's part of the batch, in the order the
+    batch first changed it, and the phases the batch added, which stay."""
+
+    parts: tuple[tuple[Change, ...], ...]
+    left: tuple[UUID, ...]
+
+
+async def undo_batch(
+    uow: UnitOfWorkProtocol,
+    ctx: WriteContext,
+    change_id: UUID,
+    items: Mapping[UUID, Item],
+    phases: Mapping[UUID, Phase],
+) -> BatchUndo:
+    """Undo the whole agent call that made the change, all or nothing, with the undo a
+    reviewer's Undo writes. The call's changes undo newest first, one run of
+    consecutive changes to one record at a time, so each undo meets the state its
+    changes left. A phase the call added stays: nothing is deleted. Refuse, and write
+    nothing, when anything the call set changed since, or when any part of it is
+    undone. ``items`` and ``phases`` are every item and phase, read under
+    ``lock_order``, which the caller holds; the caller commits."""
+    change = await _change(uow, change_id)
+    made = await call_changes(uow, change.actor_kind, change.at, change.token_name)
+    if change.actor_kind != "agent" or any(
+        c.record_kind not in {ITEM, PHASE} for c in made
+    ):
+        raise ValidationError("This id names no batch")
+    writes = by_write(reversed(made))
+    added = tuple(w[0].record_id for w in writes if adds_record(w))
+    parts = [w for w in writes if w[0].record_id not in added]
+
+    def named(write: tuple[Change, ...]) -> str:
+        record_id = write[0].record_id
+        if write[0].record_kind == ITEM:
+            return format_ref(items[record_id].ref)
+        return f"phase {phases[record_id].name}"
+
+    async def moved(
+        write: tuple[Change, ...], held: Mapping[UUID, Item], now: RecordsNow
+    ) -> list[str]:
+        """What the write, newest first, set that holds another value now."""
+        return [
+            f"{named(write)} {m.field}: batch {m.agent_value or 'none'}, "
+            f"now {m.current_value or 'none'}"
+            for m in (await agent_write(uow, write, held, now)).moved
+        ]
+
+    undone = [w for w in parts if any(c.state != "applied" for c in w)]
+    if undone:
+        raise ValidationError(
+            "This batch is undone already"
+            if all(c.state != "applied" for w in parts for c in w)
+            else "Part of this batch was undone on the review page: "
+            + ", ".join(map(named, undone))
+        )
+    now = RecordsNow(uow, batch=True)
+    since = [s for w in parts for s in await moved(w[::-1], items, now)]
+    if since:
+        raise ValidationError(f"{_CHANGED_SINCE}: {'; '.join(since)}")
+    batch = one_commit(uow)
+    runs = groupby((c for c in made if c.record_id not in added), lambda c: c.record_id)
+    for _, changes in runs:
+        run = tuple(changes)
+        try:
+            done = await _undo_run(batch, ctx, run)
+        except DomainError as e:
+            raise type(e)(f"{named(run)}: {e}") from e
+        if not done:
+            # A write since the check, or a merge ``unmerge`` refuses.
+            now_items = {i.id: i for i in await uow.items.list_all()}
+            since = await moved(run, now_items, RecordsNow(uow))
+            merge = "'s merge (what it merged into, or its parent, merged since)"
+            raise ValidationError(
+                f"{_CHANGED_SINCE}: {'; '.join(since) or named(run) + merge}"
+            )
+    return BatchUndo(tuple(parts), added)
+
+
+async def _undo_run(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, run: tuple[Change, ...]
+) -> bool:
+    """Undo a run of one record's changes, newest first: a phase's (``undo_write``), or
+    an item's (``_reverse``)."""
+    if run[0].record_kind == PHASE:
+        return await undo_write(uow, ctx, run)
+    item = await require_item_for_update(uow, run[0].record_id)
+    return await _reverse(uow, ctx, item, run, await _undo_of(uow, run, item))
 
 
 async def undo_counts(uow: UnitOfWorkProtocol) -> dict[str, int]:

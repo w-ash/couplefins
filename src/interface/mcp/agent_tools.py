@@ -11,7 +11,7 @@ takes no ``source``: the capture is the source. A token sees only the tools its 
 allow.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Set
 from datetime import date
 from typing import Annotated, Final, Literal, Self
 from uuid import UUID
@@ -51,6 +51,8 @@ from src.application.use_cases.home.agent_writes import (
     AgentUpdateResult,
     BatchResult,
     BatchStep,
+    FieldChange,
+    RestoredRecord,
     agent_apply_batch,
     agent_choose,
     agent_create_item,
@@ -61,6 +63,7 @@ from src.application.use_cases.home.agent_writes import (
     agent_set_party,
     agent_set_phase,
     agent_set_place,
+    agent_undo_batch,
     agent_update_item,
 )
 from src.application.use_cases.home.blockers import add_blocker
@@ -458,6 +461,10 @@ class BatchArgs(_Write):
             "position."
         ),
     )
+
+
+class UndoBatchArgs(_Write):
+    batch: UUID = Field(description="The id apply_batch answered as batch.")
 
 
 class FileCaptureArgs(_Said):
@@ -932,6 +939,16 @@ async def _move(
     }
 
 
+def _fields(
+    fields: Iterable[FieldChange], unsaved: Set[str] = frozenset()
+) -> list[dict[str, object]]:
+    """Each field a write set, its value None where it names a record ``unsaved``."""
+    return [
+        {"field": f.field, "old": f.old, "new": None if f.new in unsaved else f.new}
+        for f in fields
+    ]
+
+
 def _step(result: BatchResult, dry_run: bool, unsaved: set[str]) -> dict[str, object]:
     outcome = _outcome(dry_run)
     match result:
@@ -947,14 +964,7 @@ def _step(result: BatchResult, dry_run: bool, unsaved: set[str]) -> dict[str, ob
                 "kind": "update_item",
                 "outcome": outcome,
                 "ref": format_ref(result.item.ref),
-                "fields": [
-                    {
-                        "field": f.field,
-                        "old": f.old,
-                        "new": None if f.new in unsaved else f.new,
-                    }
-                    for f in result.fields
-                ],
+                "fields": _fields(result.fields, unsaved),
             }
         case AgentMoveResult():
             return {"kind": "move_item", **_moved(result, dry_run)}
@@ -975,17 +985,43 @@ async def _batch(
         c.command(ctx) if isinstance(c, PhaseStep) else c.command()
         for c in args.changes
     ]
-    results = await _run(args, agent_apply_batch, ctx, steps)
-    # A dry run's new phases are rolled back: their ids name nothing.
+    result = await _run(args, agent_apply_batch, ctx, steps)
+    # A dry run's changes are rolled back: their ids, and new phases', name nothing.
     unsaved = {
         str(r.record.id)
-        for r in results
+        for r in result.steps
         if args.dry_run and isinstance(r, AgentRecordResult) and r.added
     }
     return {
         "dry_run": args.dry_run,
-        "count": len(results),
-        "changes": [_step(r, args.dry_run, unsaved) for r in results],
+        "count": len(result.steps),
+        "changes": [_step(r, args.dry_run, unsaved) for r in result.steps],
+        "batch": None if args.dry_run or result.batch is None else str(result.batch),
+        **await _links(args.dry_run),
+    }
+
+
+def _restored(record: RestoredRecord) -> dict[str, object]:
+    match record.record:
+        case Phase() as phase:
+            named: dict[str, object] = {
+                "phase": {"id": str(phase.id), "name": UserData(phase.name)}
+            }
+        case item:
+            named = {"ref": format_ref(item.ref)}
+    return {**named, "fields": _fields(record.fields)}
+
+
+async def _undo_batch(
+    args: UndoBatchArgs, principal: ServicePrincipal, _c: ToolContext
+) -> dict[str, object]:
+    result = await _run(args, agent_undo_batch, _ctx(args, principal), args.batch)
+    return {
+        "dry_run": args.dry_run,
+        "outcome": _outcome(args.dry_run),
+        "batch": str(args.batch),
+        "restored": [_restored(r) for r in result.restored],
+        "left": [{"id": str(p.id), "name": UserData(p.name)} for p in result.left],
         **await _links(args.dry_run),
     }
 
@@ -1182,8 +1218,9 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "Move an item under another parent, or change its type (a project has no "
         "parent; every other item has one). The item keeps its ref and status. "
         "Applies at once, on any item, whoever owns it. What no longer fits is "
-        "cleared, each as a recorded change: an owner off a task or option, and a "
-        "phase and priority off anything but a project. It goes last in its new "
+        "cleared, each as a recorded change: a decision's pick off any other type, "
+        "an owner off a task or option, and a phase and priority off anything but "
+        "a project. It goes last in its new "
         "group. A step made a project or decision keeps "
         "its owner, else the person this token acts for owns it. A done item never "
         f"becomes a decision or option. {_TITLES} {_WRITE}",
@@ -1201,15 +1238,28 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         "with positions 0, 1, 2. All or nothing in one transaction: if one is "
         "refused, none is kept, and the error names it as changes.<index>. No other "
         "kind or field is taken. Each change applies at once, as move_item and "
-        "update_item do. A dry run reports each change's result. To take a batch "
-        "back, send another with the old values (a dry run of the first shows them), "
-        "the last change first; a move's old position is not among them, so read it "
-        "with get_item before the batch; "
+        "update_item do. A dry run reports each change's result. The reply gives "
+        "batch, the id undo_batch takes to take the whole batch back; "
         "each item's part also undoes on its owner's review page. "
         f"{_TITLES} {_WRITE}",
         WRITE,
         BatchArgs,
         _batch,
+        effect="changes",
+    ),
+    _tool(
+        "undo_batch",
+        "Take back a whole apply_batch by the batch id it answered, all or nothing, "
+        "in one transaction: every item gets back its place in its group, type, "
+        "parent, owner, pick, phase, and priority, a merged item is unmerged, and a "
+        "phase gets back the fields the batch changed. A phase the batch added "
+        "stays, listed under left. If anything the batch set holds another value "
+        "now, nothing is undone and the refusal names each such field with both "
+        "values; a position moved since does not count. Any agent-write token may "
+        f"take back any agent's batch. {_TITLES} {_WRITE}",
+        WRITE,
+        UndoBatchArgs,
+        _undo_batch,
         effect="changes",
     ),
 )

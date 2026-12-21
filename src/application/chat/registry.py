@@ -768,15 +768,25 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "agent_move_item",
             "agent_order_item",
             "agent_apply_batch",
+            "agent_undo_batch",
             "agent_merge_item",
             "agent_choose",
         ),
         "Agents' writes, on the remote MCP endpoint only.",
     ),
     **dict.fromkeys(
-        ("moved_since", "undo_write", "merge_of", "undo_merge", "standing_values"),
+        (
+            "moved_since",
+            "undo_write",
+            "merge_of",
+            "call_changes",
+            "undo_merge",
+            "standing_values",
+            "undo_batch",
+        ),
         "Undo of an agent's non-item change, reached through undo_change on the Home"
-        " page; chat changes an item's fields with update_item.",
+        " page, and of a whole batch, through agent_undo_batch on the remote MCP"
+        " endpoint; chat changes an item's fields with update_item.",
     ),
     "item_link": "An item's page, for the links in agents' replies on the remote MCP"
     " endpoint; chat gives each item's url in search_items and get_item.",

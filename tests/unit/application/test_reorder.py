@@ -15,6 +15,7 @@ from src.application.use_cases.home.agent_writes import (
     AgentRecordCommand,
     agent_apply_batch,
     agent_move_item,
+    agent_undo_batch,
 )
 from src.application.use_cases.home.items import (
     create_item,
@@ -211,6 +212,15 @@ async def _batch(uow: AsyncMock) -> None:
     await agent_apply_batch(uow, ctx, [phase, order])
 
 
+async def _undo_batch(uow: AsyncMock) -> None:
+    change = make_agent_change(
+        record_id=PAINT.id, field="position", old_value="1", new_value="2"
+    )
+    uow.changes.get_by_id.return_value = change
+    uow.changes.list_by_actor_between.return_value = [change]
+    await agent_undo_batch(uow, make_agent_context(), change.id)
+
+
 WRITES: dict[str, Callable[[AsyncMock], Awaitable[object]]] = {
     "create": lambda u: create_item(
         u, CreateItemCommand("task", "Oil it", FENCE.id, CTX)
@@ -226,6 +236,7 @@ WRITES: dict[str, Callable[[AsyncMock], Awaitable[object]]] = {
     "batch": _batch,
     "filing": _file,
     "undo": _undo_a_position,
+    "undo batch": _undo_batch,
 }
 
 

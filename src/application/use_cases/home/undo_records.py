@@ -10,7 +10,7 @@ write added has no undo: nothing is deleted (rule 7).
 """
 
 from collections.abc import Mapping
-from datetime import date
+from datetime import date, datetime
 from typing import Final
 from uuid import UUID
 
@@ -314,17 +314,29 @@ async def undo_write(
     return True
 
 
+async def call_changes(
+    uow: UnitOfWorkProtocol, actor_kind: str, at: datetime, token_name: str | None
+) -> list[Change]:
+    """Every change of one call, newest first, in every state. One call makes its
+    changes at one time, under one token."""
+    return [
+        c
+        for c in await uow.changes.list_by_actor_between(actor_kind, at, at)
+        if c.token_name == token_name
+    ]
+
+
 async def merge_of(uow: UnitOfWorkProtocol, change: Change) -> tuple[Change, ...]:
     """Every applied change of the party merge that made the change; none when no party
-    merge did. One agent call makes its changes at one time."""
+    merge did."""
     if change.record_kind not in {ITEM, PARTY}:
         return ()
     made = tuple(
         c
-        for c in await uow.changes.list_by_actor_between(
-            change.actor_kind, change.at, change.at
+        for c in await call_changes(
+            uow, change.actor_kind, change.at, change.token_name
         )
-        if c.token_name == change.token_name and c.state == "applied"
+        if c.state == "applied"
     )
     merges = any(c.record_kind == PARTY and c.field == "merged_into_id" for c in made)
     return made if merges else ()

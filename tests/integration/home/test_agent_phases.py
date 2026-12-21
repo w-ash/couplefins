@@ -392,6 +392,24 @@ class TestMoves:
             )
             assert (out["type"], out["status"]) == ("option", "open")
 
+    async def test_a_decision_made_a_task_lists_its_pick_as_cleared(self) -> None:
+        async with mcp_app() as client:
+            w = await _world(client)
+            for title in ("Stain", "Paint"):
+                await w.add(title, "decision", "Shed")
+            moved = await w.call(
+                "move_item", item=w.refs["Stain"], type="task",
+                parent=w.refs["Shed"], **SAID,
+            )  # fmt: skip
+            assert moved["cleared"] == {"pick": "one", "owner_person_id": w.alice}
+            batch = await w.call(
+                "apply_batch",
+                changes=[{"kind": "move_item", "item": w.refs["Paint"],
+                          "type": "task", "parent": w.refs["Shed"]}],
+                **SAID,
+            )  # fmt: skip
+            assert batch["changes"][0]["cleared"] == moved["cleared"]
+
     async def test_a_done_item_never_becomes_a_decision(self) -> None:
         async with mcp_app() as client:
             w = await _world(client)
@@ -766,6 +784,7 @@ WRITES: dict[str, Callable[[World], dict[str, object]]] = {
             {"kind": "update_item", "item": w.refs["Fence"], "priority": "must"}
         ]
     },
+    "undo_batch": lambda _: {"batch": "00000000-0000-4000-8000-000000000000"},
 }
 
 

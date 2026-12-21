@@ -15,7 +15,7 @@ Every agent write carries why and source, and each applied change undoes in one 
 runs every check the write runs.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from types import MappingProxyType
 from typing import Final, cast
@@ -55,7 +55,10 @@ from src.application.use_cases.home.records import (
     update_phase,
     update_place,
 )
+from src.application.use_cases.home.undo import undo_batch
+from src.application.use_cases.home.undo_records import call_changes
 from src.domain.entities.home import (
+    Change,
     DateKind,
     Item,
     ItemType,
@@ -118,15 +121,18 @@ async def agent_update_item(
         ["owner_person_id"] if before.owner_person_id != saved.owner_person_id else []
     )
     position = ["position"] if group_of(before) != group_of(saved) else []
-    fields = tuple(
-        FieldChange(
-            name,
-            as_text(field_value(before, name)),
-            as_text(field_value(saved, name)),
-        )
-        for name in dict.fromkeys([*changes, *owner, *position])
+    names = dict.fromkeys([*changes, *owner, *position])
+    return AgentUpdateResult(item=saved, fields=_field_changes(before, saved, names))
+
+
+def _field_changes(
+    before: object, after: object, names: Iterable[str]
+) -> tuple[FieldChange, ...]:
+    """Each named field of a record, with its value before and after a write."""
+    return tuple(
+        FieldChange(n, as_text(field_value(before, n)), as_text(field_value(after, n)))
+        for n in names
     )
-    return AgentUpdateResult(item=saved, fields=fields)
 
 
 @define(frozen=True, slots=True)
@@ -562,9 +568,18 @@ type BatchResult = (
 )
 
 
+@define(frozen=True, slots=True)
+class AgentBatchResult:
+    """Each step's result, and the batch's id, which ``undo_batch`` takes: its first
+    change's, None when it changed nothing."""
+
+    steps: tuple[BatchResult, ...]
+    batch: UUID | None
+
+
 async def agent_apply_batch(
     uow: UnitOfWorkProtocol, ctx: WriteContext, steps: Sequence[BatchStep]
-) -> list[BatchResult]:
+) -> AgentBatchResult:
     """Apply phases, moves, merges, and order fields in one transaction, all kept or
     none. Raise the first step's error, naming the step by its index; nothing is
     kept."""
@@ -580,8 +595,9 @@ async def agent_apply_batch(
             results.append(await _apply_step(batch, ctx, step))
         except DomainError as e:
             raise type(e)(f"changes.{i}: {e}") from e
+    made = await call_changes(uow, ctx.actor.kind, ctx.at, ctx.actor.token_name)
     await uow.commit()
-    return results
+    return AgentBatchResult(tuple(results), made[-1].id if made else None)
 
 
 async def _apply_step(
@@ -596,3 +612,55 @@ async def _apply_step(
             return await agent_order_item(uow, ctx, step)
         case AgentMergeCommand():
             return await agent_merge_item(uow, ctx, step)
+
+
+@define(frozen=True, slots=True)
+class RestoredRecord:
+    """An item or phase an undo of a batch set back, each field the batch changed with
+    the value the batch left and the value back."""
+
+    record: Item | Phase
+    fields: tuple[FieldChange, ...]
+
+
+@define(frozen=True, slots=True)
+class AgentUndoBatchResult:
+    """Each item and phase set back, in the order the batch first changed it, and the
+    phases the batch added, which stay."""
+
+    restored: tuple[RestoredRecord, ...]
+    left: tuple[Phase, ...]
+
+
+async def agent_undo_batch(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, change_id: UUID
+) -> AgentUndoBatchResult:
+    """Take back the whole batch that made the change, at once (``undo_batch``)."""
+    _require_agent(ctx)
+    await lock_order(uow)
+    items, phases = await _items_and_phases(uow)
+    undone = await undo_batch(uow, ctx, change_id, items, phases)
+    items_now, phases_now = await _items_and_phases(uow)
+    before: dict[UUID, Item | Phase] = {**items, **phases}
+    after: dict[UUID, Item | Phase] = {**items_now, **phases_now}
+
+    def restored(write: tuple[Change, ...]) -> RestoredRecord:
+        record_id = write[0].record_id
+        names = dict.fromkeys(c.field for c in write if c.field != "former_ids")
+        return RestoredRecord(
+            after[record_id], _field_changes(before[record_id], after[record_id], names)
+        )
+
+    await uow.commit()
+    return AgentUndoBatchResult(
+        tuple(map(restored, undone.parts)), tuple(phases_now[i] for i in undone.left)
+    )
+
+
+async def _items_and_phases(
+    uow: UnitOfWorkProtocol,
+) -> tuple[dict[UUID, Item], dict[UUID, Phase]]:
+    return (
+        {i.id: i for i in await uow.items.list_all()},
+        {p.id: p for p in await uow.phases.list_all()},
+    )

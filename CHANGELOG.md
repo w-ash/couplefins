@@ -10,6 +10,21 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.20.5]
+
+### Added
+
+- `undo_batch`, an agent tool that takes back a whole `apply_batch` in one call: every item back in its place with its type, parent, owner, pick, phase, and priority, each merge reversed, and each phase's fields back. A phase the batch added stays. When anything the batch set has changed since, or part of it was undone on the review page, nothing is undone and the refusal names each change. A dry run is the default.
+- `apply_batch` answers `batch`, the id `undo_batch` takes.
+
+### Changed
+
+- A move's `cleared` lists a decision's `pick` when the decision becomes another type.
+
+### Removed
+
+- The recipe for taking a batch back with a second batch, from `apply_batch`'s description and the agent contract.
+
 ## [1.20.4] - 2026-12-20
 
 ### Added

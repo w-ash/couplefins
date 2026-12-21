@@ -195,9 +195,10 @@ when, put no amount in a title or field, and report each field's outcome.
 | `set_phase` | `home:write` | `{phase, name, position, starts_on, ends_on, why, source, agent_label, dry_run}`; adds a phase (no `phase`) or changes the one named; applies at once (v1.19.0) |
 | `move_item` | `home:write` | `{item, type, parent, why, source, agent_label, dry_run}`; a new parent or type, the ref and status kept; applies at once (v1.19.0) |
 | `apply_batch` | `home:write` | `{changes, why, source, agent_label, dry_run}`; phases, moves, merges, and items' phase, priority, and position, all kept or none (v1.19.0) |
+| `undo_batch` | `home:write` | `{batch, why, source, agent_label, dry_run}`; takes back a whole `apply_batch`, all or nothing (v1.20.5) |
 
 A token sees only the tools its scopes allow: `agent-read` the four read tools,
-`agent-write` all eighteen. A write tool called with an `agent-read` token answers
+`agent-write` all nineteen. A write tool called with an `agent-read` token answers
 `FORBIDDEN` and writes nothing; an unknown tool answers `NOT_FOUND`. The server names
 itself `couplefins-home`.
 
@@ -348,15 +349,16 @@ and every agent write undoes in one step on the review page (`/home/review`):
   fields get back the values it replaced. One the agent added has no undo: nothing is
   deleted.
 - Undo writes nothing when what the write set changed since; the page shows both values.
+- An agent takes back a whole batch with `undo_batch` (v1.20.5).
 
 Links (v1.19.1; v1.20.2 below). Each item `search_items` lists, and the item `get_item`
 reads, carries `url`, the full link to its page in couplefins: a task, project, or
 decision on its own page (`/home/tasks/<id>`, `/home/projects/<id>`,
 `/home/decisions/<id>`); an option, which has no page, on its decision's. Every write
 that is not a dry run answers `url`, the page of what it changed (the item's page;
-`/home/people/<id>` for a party, `/home/places/<id>` for a place; none for a phase or a
-batch), and `undo_url`, the review page that lists the change, with an Undo unless the
-write added a party, place, or phase. Links use the canonical host
+`/home/people/<id>` for a party, `/home/places/<id>` for a place; none for a phase, a
+batch, or `undo_batch`), and `undo_url`, the review page that lists the change, with an
+Undo unless the write added a party, place, or phase. Links use the canonical host
 (`https://couplefins.com/...`).
 
 - A new item lands open. A new project or decision with no `owner_person_id` in
@@ -425,8 +427,9 @@ The tools for phases and order:
   `id` null on a dry run that adds one.
 - `move_item` gives an item a new `type` and `parent` (a ref; none for a project),
   as the Home pages' move does; the ref and the status stay. What no longer fits is
-  cleared, each as a recorded change: an owner off anything but a project or decision, and
-  a phase and priority off anything but a project. It applies at once, whoever owns the item or the
+  cleared, each as a recorded change: a decision's `pick` when it becomes another type, an
+  owner off anything but a project or decision, and a phase and priority off anything but
+  a project; `cleared` lists each. It applies at once, whoever owns the item or the
   new parent. A step made a project or decision keeps its owner, else the token's person
   owns it. A done item never becomes a decision or option. Reply: `{"dry_run",
   "outcome", "ref", "type", "status", "parent", "was": {"type", "parent"}, "cleared":
@@ -442,22 +445,46 @@ The tools for phases and order:
   The changes run in order in one transaction, so a later change can name a phase an
   earlier one added; every one is kept, or the first refusal keeps nothing and names it
   by index (`changes.3: No item W-999`). Reply: `{"dry_run", "count", "changes":
-  [...]}`, one result per change in order, each with `kind` and `outcome` (`applied`,
-  or `would apply` on a dry run) and the reply of its tool: `added` and `phase`; `ref`
-  and `fields` (`[{field, old, new}]`, `new` null on a dry run for a phase the same dry
-  run adds); `ref`, `type`, `status`, `parent`, `was`, and `cleared`; or `ref` and
-  `into`.
-- Undo: each item's part of a batch, and each move, undoes on its owner's review page
-  like any agent write; a move undoes by moving back, to the place it had, with what it
-  cleared. A merge undoes from the merged item's entry (an undo of the kept
-  item's write leaves the merged IDs with it): the merged item goes back to the status
-  it had, merged into nothing, and the former IDs the merge moved go back to it; the
-  undo is refused when one of them moved again (the kept item merged on since). A
-  phase's change undoes on either person's review page (v1.19.1). To take back a whole
-  batch, send another batch with the old values, which the first batch's reply (or its
-  dry run) gives, the last change first, since a position is an insert. A move's reply
-  does not give the old place: read `position` with `get_item` before the batch, and set
-  it after the item is moved back.
+  [...], "batch"}`: `batch` is the id `undo_batch` takes, null on a dry run and when the
+  batch changed nothing; `changes` holds one result per change in order, each with
+  `kind` and `outcome` (`applied`, or `would apply` on a dry run) and the reply of its
+  tool: `added` and `phase`; `ref` and `fields` (`[{field, old, new}]`, `new` null on a
+  dry run for a phase the same dry run adds); `ref`, `type`, `status`, `parent`, `was`,
+  and `cleared`; or `ref` and `into`.
+- Undo: `undo_batch` takes back the whole batch that `batch` names, the id `apply_batch`
+  answered. In one transaction it undoes the batch's changes, the last first, with the
+  review page's undo. Every item is back in its group at the place it had, with its type,
+  parent, owner, pick, phase and priority. A merged item is back at the status it had,
+  merged into nothing, with its former IDs. A phase gets back the fields the batch
+  changed. A phase the batch added stays, since nothing is deleted, and the reply lists it
+  under `left`. The batch's changes take state `undone`, except those of a phase it
+  added. Each change the undo records names the one it reverses (`reverses_change_id`)
+  and carries this call's agent, label, why and source. Like any agent write, the undo is
+  on the review page, with an Undo per item.
+- Refused, with nothing undone, when:
+  - something the batch set holds another value now. Every such field is named with both
+    values: "Changed since this batch, so nothing was undone: W-12 owner_person_id: batch
+    …, now …". A position does not count: an item's number shifts when another item in
+    its group moves, so the items go back to the places they had, and one moved since may
+    sit a place off.
+  - a merge cannot be undone because what it merged into, or the item's parent, merged
+    since.
+  - part of the batch was undone on the review page (each named).
+  - the batch is undone already.
+  - the id names no agent's change to items and phases ("This id names no batch"). An
+    unknown id is `NOT_FOUND`.
+- Any `agent-write` token may take back any agent's batch. An agent write applies to any
+  item, whoever owns it, from either person's token, and the undo sets only values the
+  batch replaced, under the same rules.
+- Each item's part of a batch, and each move, still undoes on its owner's review page, as
+  before.
+- Reply: `{"dry_run", "outcome", "batch", "restored": [...], "left": [{"id", "name"}]}`.
+  - `outcome` is `applied` (`would apply` on a dry run).
+  - `restored` has one entry per item or phase, in the order the batch first changed it:
+    `{"ref", "fields"}` or `{"phase": {"id", "name"}, "fields"}`.
+  - `fields` is `[{field, old, new}]`: `old` is the value the batch left, `new` the value
+    back. Fields come in the order the batch first changed them.
+  - `undo_url` comes with it when not a dry run.
 
 Before and after v1.18.0, for the authors of agents on this endpoint (none calls the new
 tools today):
@@ -616,6 +643,30 @@ The change log, which the export carries, can hold three new things:
   since v1.20.3.
 - A person's change to a date can have `value_read`, the date they saw before the change.
 - A chase made with one press has the why `Chased today`.
+
+Before and after v1.20.5, for the authors of the sync job and the agents on this endpoint:
+
+- Before: to take a batch back, an agent sent a second `apply_batch` with the old values,
+  the last change first. It read each moved item's `position` with `get_item` before the
+  batch. That recipe gave the wrong order in some batches. With steps A, B, C, a batch
+  that moves A out, then B, was put back as A, C, B. It also could not give back an owner
+  or a decision's pick a move cleared, and could not reverse a merge.
+- After: `apply_batch` answers `batch`, an id. `undo_batch` takes it and takes the whole
+  batch back exactly, or refuses, names what changed since, and changes nothing. Drop the
+  recipe: send `undo_batch` with `batch`, as a dry run first. No other input changed.
+- An `agent-write` token lists nineteen tools instead of eighteen. A client that checks
+  the list for an exact set adds the one.
+- `move_item`'s `cleared`, and a move's `cleared` in `apply_batch`, list `pick` when a
+  decision becomes another type. Before, the pick was cleared and recorded but not listed.
+- The descriptions of `apply_batch` and `move_item` changed; the recipe is gone.
+- The change log, which the export carries: an undone batch's changes have state `undone`.
+  The undo's changes are the agent's, each with `reverses_change_id`. Both existed before,
+  from a person's Undo and an agent's No. On the daily notice, the undo of a big batch is
+  a run of its own. The CLI's undo count per token counts the batch under the token that
+  wrote it.
+
+Every other difference an agent sees: none. No route, scope, or role changed, and no
+other tool's input or reply changed.
 
 Status moves are one table for people and agents (`STATUS_MOVES` in
 `src/domain/home_tiers.py`). A plain write moves an item among `proposed`, `open`,

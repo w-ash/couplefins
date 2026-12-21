@@ -280,9 +280,9 @@ async def move_item(
 
 
 # What a move clears when it no longer fits the item's new type or parent.
-CLEARED_BY_MOVE: Final = ("owner_person_id", "phase_id", "priority")
+CLEARED_BY_MOVE: Final = ("pick", "owner_person_id", "phase_id", "priority")
 # What a move may change, in the order its changes are recorded.
-_MOVED_FIELDS: Final = ("type", "parent_id", "pick", *CLEARED_BY_MOVE)
+_MOVED_FIELDS: Final = ("type", "parent_id", *CLEARED_BY_MOVE)
 
 
 async def apply_move(  # ruff: ignore[too-many-arguments] (a move has these parts)
@@ -298,12 +298,13 @@ async def apply_move(  # ruff: ignore[too-many-arguments] (a move has these part
 ) -> Item:
     """Give the item a new type and parent, under every rule, and record each change.
 
-    What no longer fits is cleared: an owner off anything but a project or decision, and
-    a phase and priority off anything but a project. A done item never becomes a
-    decision or option. An item in a new group goes last in it, unless ``also`` gives a
-    position. ``also`` sets other fields with the move: an undo's restored values, an
-    agent's, or a drop's position. ``reverses`` names, by field, the change each undoes.
-    The caller holds ``lock_order``, saves the changes, and commits.
+    What no longer fits is cleared: a pick off anything but a decision, an owner off
+    anything but a project or decision, and a phase and priority off anything but a
+    project. A done item never becomes a decision or option. An item in a new group goes
+    last in it, unless ``also`` gives a position. ``also`` sets other fields with the
+    move: an undo's restored values, an agent's, or a drop's position. ``reverses``
+    names, by field, the change each undoes. The caller holds ``lock_order``, saves the
+    changes, and commits.
     """
     moved, changes = await plan_move(uow, item, item_type, parent_id, pick, also=also)
     saved = await place(uow, item, moved, changes)
