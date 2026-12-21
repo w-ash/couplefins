@@ -663,8 +663,8 @@ Before and after v1.20.5, for the authors of the sync job and the agents on this
   The undo's changes are the agent's, each with `reverses_change_id`. Both existed before,
   from a person's Undo and an agent's No. The undo's writes are a run like any agent's
   writes (`RUN_GAP`): by the same token within ten minutes, they join the batch's run,
-  whose undone changes the notice leaves out. The CLI's undo count per token counts the batch under the token that
-  wrote it.
+  whose undone changes the notice leaves out. The CLI's undo count per token counts the
+  batch under the token that wrote it.
 
 Every other difference an agent sees: none. No route, scope, or role changed, and no
 other tool's input or reply changed.

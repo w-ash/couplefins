@@ -10,7 +10,7 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
-## [1.20.5]
+## [1.20.5] - 2026-12-20
 
 ### Added
 
@@ -20,6 +20,10 @@ Versions before 1.14.0 predate this file. Their scope is recorded per series in
 ### Changed
 
 - A move's `cleared` lists a decision's `pick` when the decision becomes another type.
+
+### Fixed
+
+- An unmerge, made by `undo_batch`, offers no Undo on the review page; one sent is refused in words, not with a server error.
 
 ### Removed
 
