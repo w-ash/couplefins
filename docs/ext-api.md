@@ -460,7 +460,7 @@ The tools for phases and order:
   under `left`. The batch's changes take state `undone`, except those of a phase it
   added. Each change the undo records names the one it reverses (`reverses_change_id`)
   and carries this call's agent, label, why and source. Like any agent write, the undo is
-  on the review page, with an Undo per item.
+  on the review page, with an Undo per item, except an unmerge.
 - Refused, with nothing undone, when:
   - something the batch set holds another value now. Every such field is named with both
     values: "Changed since this batch, so nothing was undone: W-12 owner_person_id: batch
@@ -661,8 +661,9 @@ Before and after v1.20.5, for the authors of the sync job and the agents on this
 - The descriptions of `apply_batch` and `move_item` changed; the recipe is gone.
 - The change log, which the export carries: an undone batch's changes have state `undone`.
   The undo's changes are the agent's, each with `reverses_change_id`. Both existed before,
-  from a person's Undo and an agent's No. On the daily notice, the undo of a big batch is
-  a run of its own. The CLI's undo count per token counts the batch under the token that
+  from a person's Undo and an agent's No. The undo's writes are a run like any agent's
+  writes (`RUN_GAP`): by the same token within ten minutes, they join the batch's run,
+  whose undone changes the notice leaves out. The CLI's undo count per token counts the batch under the token that
   wrote it.
 
 Every other difference an agent sees: none. No route, scope, or role changed, and no

@@ -505,7 +505,8 @@ _LINK: Final = (
     "for an item or where to see it."
 )
 _UNDO_LINK: Final = (
-    "The reply gives url, the page of what changed (none for a phase or a batch), and "
+    "The reply gives url, the page of what changed (none for a phase, a batch, or "
+    "its undo), and "
     "undo_url, the review page that lists the change, with an Undo unless it added a "
     "party, place, or phase: give the person the link they need."
 )

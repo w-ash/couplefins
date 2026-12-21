@@ -429,7 +429,9 @@ async def _reverse(
 ) -> bool:
     """Write the planned undo of a write to the item, a merge's through ``unmerge``, and
     mark the write's changes undone. False, and nothing written, when anything moved
-    since. The caller commits."""
+    since; refuse an unmerge. The caller commits."""
+    if _unmerges(write):
+        raise ValidationError("An unmerge is not undone: merge again")
     recorder = ChangeRecorder.start(ctx)
     # The kept item's former-ID change stays applied: it undoes with the unmerge of
     # the item merged into it, which finds it by that state.
@@ -454,6 +456,11 @@ async def _reverse(
     for c in undone:
         await uow.changes.save(evolve(c, state="undone"))
     return True
+
+
+def _unmerges(write: Iterable[Change]) -> bool:
+    """Whether the write took its item out of a merge, which no undo reverses."""
+    return any(c.field == "merged_into_id" and c.new_value is None for c in write)
 
 
 # The fields a merge sets on the item it absorbs; ``unmerge`` undoes them.
@@ -600,7 +607,7 @@ async def agent_write(
     """An agent's write, with what it set that changed since (``moved``)."""
     first = write[0]
     if first.record_kind == ITEM and first.record_id in items:
-        if _sets_gone_field(write):
+        if _sets_gone_field(write) or _unmerges(write):
             return AgentWrite(write, made=False, moved=(), undoable=False)
         item = items[first.record_id]
         return AgentWrite(

@@ -159,6 +159,36 @@ async def test_a_merge_comes_back() -> None:
         assert (await w.read("Hang rails"))["former_ids"] == []
 
 
+async def test_the_unmerge_row_offers_no_undo_and_refuses_one() -> None:
+    """An unmerge the undo of a batch wrote is on the review page with no Undo; a
+    direct undo of it, as Alice or by undo_batch, is refused in words."""
+    async with mcp_app() as client:
+        w = await _world(client)
+        batch = await _batch(
+            w,
+            {"kind": "merge_item", "item": w.refs["Set posts"],
+             "into": w.refs["Hang rails"]},
+        )  # fmt: skip
+        await w.call("undo_batch", batch=batch, **SAID)
+        after = await _items(w, "Set posts", "Hang rails")
+        row = next(
+            r
+            for r in await agent_changes(w.alice)
+            if r["changes"][0]["record_id"] == w.ids["Set posts"]
+        )
+        assert row["undoable"] is False
+        unmerge = row["changes"][0]["id"]
+        refused = await client.post(f"/api/v1/home/changes/{unmerge}/undo", auth=w.auth)
+        assert refused.status_code == 422, refused.text
+        assert "An unmerge is not undone: merge again" in refused.text
+        out = await w.call("undo_batch", batch=unmerge, **SAID)
+        assert out == {
+            "error": f"{w.refs['Set posts']}: An unmerge is not undone: merge again",
+            "code": "VALIDATION_ERROR",
+        }
+        assert await _items(w, "Set posts", "Hang rails") == after
+
+
 async def test_phase_changes_come_back_and_an_added_phase_stays() -> None:
     async with mcp_app() as client:
         w = await _world(client)
