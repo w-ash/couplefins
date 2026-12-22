@@ -69,6 +69,7 @@ from src.infrastructure.persistence.repositories.base import (
     optional_str,
     optional_uuid,
 )
+from src.infrastructure.persistence.repositories.home_erase import erase_items
 
 # Advisory lock keys, in ASCII: home graph writes ("cfwg"), and an agent's party
 # ("cfnp") and place ("cfnl") writes, which check a name is free before saving it.
@@ -242,6 +243,9 @@ class ItemRepository(_HomeRepository[Item, ItemModel]):
 
     async def lock_graph(self) -> None:
         await self._lock(GRAPH_LOCK_KEY)
+
+    async def erase(self, ids: Collection[UUID]) -> None:
+        await erase_items(self._session, ids)
 
 
 class ItemDateRepository(_HomeRepository[ItemDate, ItemDateModel]):

@@ -1,4 +1,5 @@
-"""Rule 7: nothing in the home records is deleted. A grep gate over their code."""
+"""Rule 7: nothing in the home records is deleted but by ``erase_items``, in
+``home_erase.py``, which this gate leaves out. A grep gate over their code."""
 
 from pathlib import Path
 import re

@@ -24,6 +24,7 @@ from uuid import UUID
 from attrs import define, evolve
 
 from src.application.use_cases._shared.home_writes import (
+    ITEM,
     ChangeRecorder,
     CreateItemCommand,
     WriteContext,
@@ -66,6 +67,7 @@ from src.domain.entities.home import (
     PartyKind,
     Phase,
     Place,
+    descendants,
     fold_name,
     format_ref,
     named_record,
@@ -73,7 +75,7 @@ from src.domain.entities.home import (
     owner_of,
 )
 from src.domain.exceptions import DomainError, ValidationError
-from src.domain.home_order import group_of
+from src.domain.home_order import group_of, members, numbered
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 # The types that need an owner of their own while open (rule 2).
@@ -504,6 +506,49 @@ async def agent_merge_item(
     survivor = await find_item(uow, command.into)
     merged = await merge_items(uow, ctx, absorbed.id, survivor.id)
     return AgentMergeResult(merged, format_ref(survivor.ref))
+
+
+@define(frozen=True, slots=True)
+class AgentDeleteResult:
+    item: Item
+    under: tuple[Item, ...]
+
+
+async def agent_delete_item(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, key: str
+) -> AgentDeleteResult:
+    """Delete an item an owner says never should have been there, with everything
+    under it and every trace of them (``erase``); its group is numbered again. Refuse
+    while an item that stays is merged into one, replaces one, or names one as its
+    fallback. The one change kept, ``deleted`` with the item's ref, moves the
+    export's version and says who deleted it and why."""
+    _require_agent(ctx)
+    await lock_order(uow)
+    item = await find_item(uow, key)
+    items = await uow.items.list_all()
+    under = descendants(item.id, items)
+    gone = {item.id, *(i.id for i in under)}
+    staying = [i for i in items if i.id not in gone]
+    naming = [
+        format_ref(i.ref)
+        for i in staying
+        if gone & {i.merged_into_id, i.replaces_id, i.fallback_option_id}
+    ]
+    if naming:
+        raise ValidationError(
+            f"{', '.join(naming)} still names it (merged into, replaces, or "
+            "fallback): change that first"
+        )
+    await uow.items.erase(gone)
+    positions = {i.id: i.position for i in staying}
+    shifted = numbered(members(group_of(item), staying), positions)
+    if shifted:
+        await uow.items.set_positions(shifted)
+    recorder = ChangeRecorder.start(ctx)
+    recorder.record(ITEM, item.id, "deleted", format_ref(item.ref), None)
+    await recorder.save(uow)
+    await uow.commit()
+    return AgentDeleteResult(item, tuple(under))
 
 
 @define(frozen=True, slots=True)

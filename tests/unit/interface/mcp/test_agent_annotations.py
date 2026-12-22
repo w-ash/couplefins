@@ -23,6 +23,7 @@ CHANGES = {
     "move_item",
     "apply_batch",
     "undo_batch",
+    "delete_item",
 }
 
 

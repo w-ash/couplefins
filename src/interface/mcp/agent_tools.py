@@ -56,6 +56,7 @@ from src.application.use_cases.home.agent_writes import (
     agent_apply_batch,
     agent_choose,
     agent_create_item,
+    agent_delete_item,
     agent_merge_party,
     agent_move_item,
     agent_place_item,
@@ -461,6 +462,10 @@ class BatchArgs(_Write):
             "position."
         ),
     )
+
+
+class DeleteArgs(_Write):
+    item: Ref
 
 
 class UndoBatchArgs(_Write):
@@ -1002,6 +1007,21 @@ async def _batch(
     }
 
 
+async def _delete(
+    args: DeleteArgs, principal: ServicePrincipal, _c: ToolContext
+) -> dict[str, object]:
+    result = await _run(args, agent_delete_item, _ctx(args, principal), args.item)
+    return {
+        "dry_run": args.dry_run,
+        "outcome": _outcome(args.dry_run),
+        "ref": format_ref(result.item.ref),
+        "title": UserData(result.item.title),
+        "under": [
+            {"ref": format_ref(i.ref), "title": UserData(i.title)} for i in result.under
+        ],
+    }
+
+
 def _named(phase: Phase) -> dict[str, object]:
     return {"id": str(phase.id), "name": UserData(phase.name)}
 
@@ -1245,6 +1265,22 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         WRITE,
         BatchArgs,
         _batch,
+        effect="changes",
+    ),
+    _tool(
+        "delete_item",
+        "Delete an item for good, only when a person asks in their own words: one "
+        "that never should have been there. To record a change of mind, set status "
+        "dropped with update_item instead. The item goes with every item under it "
+        "and every trace of them: dates, blockers, places, and history. A capture "
+        "filed onto one goes back to its person's open captures. Nothing undoes it "
+        "and its ref is never used again. Refused while an item that stays is merged "
+        "into one, replaces one, or names one as its fallback. A dry run lists what "
+        "would go (under): show it to the person first. "
+        f"{_TITLES} {_SAY_FIRST} {_SOURCE} {_REFUSED}",
+        WRITE,
+        DeleteArgs,
+        _delete,
         effect="changes",
     ),
     _tool(

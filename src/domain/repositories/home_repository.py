@@ -1,4 +1,5 @@
-"""Repositories of the home records. None has a delete (rule 7)."""
+"""Repositories of the home records. Only ``ItemRepositoryProtocol.erase`` deletes
+(rule 7): an item an owner says never should have been there."""
 
 from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime
@@ -34,6 +35,8 @@ class ItemRepositoryProtocol(Protocol):
     async def lock_graph(self) -> None: ...
     # Lock the item's row for the rest of the transaction and return it.
     async def get_for_update(self, id: UUID) -> Item | None: ...
+    # Delete the items and every trace of them; a capture filed onto one reopens.
+    async def erase(self, ids: Collection[UUID]) -> None: ...
 
 
 class ItemDateRepositoryProtocol(Protocol):

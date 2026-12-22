@@ -4,8 +4,9 @@ and the change log.
 An item is one kind with a ``type``: a project (work toward one result), a task (work one
 party does; a milestone is a task with no length), a decision (a question, "pick one" or
 "pick any"), or an option (one answer and the work it turns on). Promoting or demoting an
-item changes its type, never its ref. Nothing is deleted: items end Done, Dropped, or
-Merged; a blocker, an item's place, or a date ends by a recorded change.
+item changes its type, never its ref, and a ref is never used again. Items end Done,
+Dropped, or Merged; a blocker, an item's place, or a date ends by a recorded change. The
+one delete erases an item that never should have been there, with every trace of it.
 
 The home records store no money figures (rule 9). ``area_key`` names an area of the outside
 plan model.
@@ -649,7 +650,7 @@ def proposes(write: tuple[Change, ...]) -> bool:
 @define(frozen=True, slots=True, kw_only=True)
 class Capture:
     """A thought a person captured on their phone, waiting to be filed as an item or
-    dismissed with a reason. Nothing is deleted."""
+    dismissed with a reason. A capture filed onto an erased item is open again."""
 
     id: UUID
     person_id: UUID

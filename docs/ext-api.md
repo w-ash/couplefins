@@ -196,9 +196,10 @@ when, put no amount in a title or field, and report each field's outcome.
 | `move_item` | `home:write` | `{item, type, parent, why, source, agent_label, dry_run}`; a new parent or type, the ref and status kept; applies at once (v1.19.0) |
 | `apply_batch` | `home:write` | `{changes, why, source, agent_label, dry_run}`; phases, moves, merges, and items' phase, priority, and position, all kept or none (v1.19.0) |
 | `undo_batch` | `home:write` | `{batch, why, source, agent_label, dry_run}`; takes back a whole `apply_batch`, all or nothing (v1.20.5) |
+| `delete_item` | `home:write` | `{item, why, source, agent_label, dry_run}`; erases an item, everything under it, and every trace of them; no undo (v1.20.6) |
 
 A token sees only the tools its scopes allow: `agent-read` the four read tools,
-`agent-write` all nineteen. A write tool called with an `agent-read` token answers
+`agent-write` all twenty. A write tool called with an `agent-read` token answers
 `FORBIDDEN` and writes nothing; an unknown tool answers `NOT_FOUND`. The server names
 itself `couplefins-home`.
 
@@ -350,6 +351,7 @@ and every agent write undoes in one step on the review page (`/home/review`):
   deleted.
 - Undo writes nothing when what the write set changed since; the page shows both values.
 - An agent takes back a whole batch with `undo_batch` (v1.20.5).
+- `delete_item` has no undo (v1.20.6, below).
 
 Links (v1.19.1; v1.20.2 below). Each item `search_items` lists, and the item `get_item`
 reads, carries `url`, the full link to its page in couplefins: a task, project, or
@@ -668,6 +670,30 @@ Before and after v1.20.5, for the authors of the sync job and the agents on this
 
 Every other difference an agent sees: none. No route, scope, or role changed, and no
 other tool's input or reply changed.
+
+Before and after v1.20.6, for the authors of the sync job and the agents on this endpoint:
+
+- Before: nothing deleted an item; an item ended Done, Dropped, or Merged.
+- After: `delete_item` erases an item an owner says never should have been there, for
+  good. A change of mind stays a drop with `update_item`. It takes `item` (a ref) and
+  the usual `why`, `source`, `agent_label`, and `dry_run` (default true). The item goes
+  with every item under it, and with every trace of them: dates, blockers (each by
+  which one blocked an item that stays too, with that blocker's history), places,
+  former IDs, and every change to them. A capture filed onto one is open again, its
+  filing change gone. The group it left is numbered again from 0. Its ref is never
+  used again. Nothing undoes it, and it is on no review page.
+- Refused, with nothing changed, while an item that stays is merged into one of them,
+  replaces one, or names one as its fallback; the refusal names each by ref.
+- Reply: `{"dry_run", "outcome", "ref", "title", "under": [{"ref", "title"}]}`; `under`
+  lists every item under it, which a dry run shows before anything goes. No `url` or
+  `undo_url`.
+- The change log, which the export carries: the changes to an erased item are gone, and
+  one change is added, `record_kind` `item`, `record_id` the erased item's id, `field`
+  `deleted`, `old_value` its ref, with the agent, why, and source, so
+  `GET /home/version` moves. An item can leave the export's `items` with no merge: only
+  that change names its id.
+- An `agent-write` token lists twenty tools instead of nineteen. A client that checks
+  the list for an exact set adds the one.
 
 Status moves are one table for people and agents (`STATUS_MOVES` in
 `src/domain/home_tiers.py`). A plain write moves an item among `proposed`, `open`,

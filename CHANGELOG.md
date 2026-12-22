@@ -10,6 +10,16 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.20.6]
+
+### Added
+
+- `delete_item`, an agent tool that erases an item an owner says never should have been there: the item, every item under it, and their dates, blockers, places, former IDs, and history go for good. A capture filed onto one is open again. Refused while an item that stays is merged into one, replaces one, or names one as its fallback. A dry run, the default, lists what would go. Nothing undoes it; a change of mind stays a drop.
+
+### Changed
+
+- Rule 7 has one exception: `erase_items`, the only delete in the home records.
+
 ## [1.20.5] - 2026-12-20
 
 ### Added
