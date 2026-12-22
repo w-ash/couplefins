@@ -97,6 +97,8 @@ async def test_a_capture_filed_onto_it_is_open_again() -> None:
         await w.call("delete_item", item=w.refs["Gate"], **SAID)
         listed = await w.call("list_captures")
         assert [c["id"] for c in listed["captures"]] == [capture]
+        history = await read_history(client, w.auth, capture)
+        assert w.refs["Gate"] not in str(history)
 
 
 async def test_an_item_merged_into_it_refuses_the_delete() -> None:

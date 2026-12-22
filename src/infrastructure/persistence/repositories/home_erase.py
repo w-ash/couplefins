@@ -60,9 +60,9 @@ async def erase_items(session: AsyncSession, ids: Collection[UUID]) -> None:
                 ),
                 and_(
                     ChangeModel.record_kind == "capture",
-                    ChangeModel.field == "filed_item_id",
+                    ChangeModel.field == "filed_as",
                     or_(
-                        ChangeModel.old_value.in_(gone), ChangeModel.new_value.in_(gone)
+                        ChangeModel.old_value.in_(refs), ChangeModel.new_value.in_(refs)
                     ),
                 ),
             )
