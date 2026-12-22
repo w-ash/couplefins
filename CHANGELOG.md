@@ -10,6 +10,12 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.20.7] - 2026-12-21
+
+### Fixed
+
+- The two of you always show in the same order. A change to either profile, such as a new theme or password, could swap you on every page that lists you both, Settle Up's columns among them. Each page keeps the order it shows today, and a person added later comes after.
+
 ## [1.20.6] - 2026-12-21
 
 ### Added
