@@ -688,10 +688,10 @@ Before and after v1.20.6, for the authors of the sync job and the agents on this
   lists every item under it, which a dry run shows before anything goes. No `url` or
   `undo_url`.
 - The change log, which the export carries: the changes to an erased item are gone, and
-  one change is added, `record_kind` `item`, `record_id` the erased item's id, `field`
-  `deleted`, `old_value` its ref, with the agent, why, and source, so
-  `GET /home/version` moves. An item can leave the export's `items` with no merge: only
-  that change names its id.
+  each erased item, every one under it included, gets one change: `record_kind` `item`,
+  `record_id` its id, `field` `deleted`, `old_value` its ref, `new_value` null, with the
+  agent, why, and source, so `GET /home/version` moves. An item can leave the export's
+  `items` with no merge: only its `deleted` change names its id.
 - An `agent-write` token lists twenty tools instead of nineteen. A client that checks
   the list for an exact set adds the one.
 

@@ -520,8 +520,8 @@ async def agent_delete_item(
     """Delete an item an owner says never should have been there, with everything
     under it and every trace of them (``erase``); its group is numbered again. Refuse
     while an item that stays is merged into one, replaces one, or names one as its
-    fallback. The one change kept, ``deleted`` with the item's ref, moves the
-    export's version and says who deleted it and why."""
+    fallback. Each erased item keeps one change, ``deleted`` with its ref, which
+    moves the export's version and says who deleted it and why."""
     _require_agent(ctx)
     await lock_order(uow)
     item = await find_item(uow, key)
@@ -545,7 +545,8 @@ async def agent_delete_item(
     if shifted:
         await uow.items.set_positions(shifted)
     recorder = ChangeRecorder.start(ctx)
-    recorder.record(ITEM, item.id, "deleted", format_ref(item.ref), None)
+    for erased in (item, *under):
+        recorder.record(ITEM, erased.id, "deleted", format_ref(erased.ref), None)
     await recorder.save(uow)
     await uow.commit()
     return AgentDeleteResult(item, tuple(under))

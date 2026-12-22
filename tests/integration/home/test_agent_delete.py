@@ -48,16 +48,55 @@ async def test_a_project_goes_with_its_steps_and_every_trace() -> None:
         assert out["outcome"] == "applied"
         assert await _titles() == {"Shed", "Level the base", "Gate"}
         assert await w.positions("Shed", "Gate") == [0, 1]
-        assert await read_history(client, w.auth, w.ids["Set posts"]) == []
+        history = await read_history(client, w.auth, w.ids["Set posts"])
+        assert [c["field"] for c in history] == ["deleted"]
         after = await _export(w)
         gone = {w.ids[t] for t in ("Fence", "Set posts", "Hang rails")}
         left = [c for c in after["changes"] if c["record_id"] in gone]
-        assert [(c["field"], c["old_value"]) for c in left] == [
-            ("deleted", w.refs["Fence"])
-        ]
-        assert after["version"] == left[0]["id"] != before["version"]
+        assert sorted((c["field"], c["old_value"]) for c in left) == sorted(
+            ("deleted", w.refs[t]) for t in ("Fence", "Set posts", "Hang rails")
+        )
+        assert after["version"] in {c["id"] for c in left}
+        assert after["version"] != before["version"]
         await w.review()
         await execute_use_case(compose_notices, date(2026, 12, 21))
+
+
+async def test_every_item_erased_down_the_tree_is_named_by_a_deleted_change() -> None:
+    async with mcp_app() as client:
+        w = await _world(client)
+        await w.add("Pick stain", "decision", "Fence")
+        await w.add("Cedar", "option", "Pick stain")
+        await w.add("Buy cedar", "task", "Cedar")
+        before = await _export(w)
+        out = await w.call("delete_item", item=w.refs["Fence"], **SAID)
+        erased = (
+            "Fence",
+            "Set posts",
+            "Hang rails",
+            "Pick stain",
+            "Cedar",
+            "Buy cedar",
+        )
+        assert {u["ref"] for u in out["under"]} == {w.refs[t] for t in erased[1:]}
+        after = await _export(w)
+        assert {i["ref"] for i in after["items"]} == {
+            w.refs[t] for t in ("Shed", "Level the base", "Gate")
+        }
+        new = [c for c in after["changes"] if c["id"] not in {
+            c["id"] for c in before["changes"]
+        }]  # fmt: skip
+        assert sorted(
+            (
+                c["record_kind"],
+                c["record_id"],
+                c["field"],
+                c["old_value"],
+                c["new_value"],
+            )
+            for c in new
+        ) == sorted(("item", w.ids[t], "deleted", w.refs[t], None) for t in erased)
+        assert {(c["why"], c["source"]) for c in new} == {(SAID["why"], SAID["source"])}
 
 
 async def test_a_blocker_it_set_on_an_item_that_stays_goes_with_its_history() -> None:
