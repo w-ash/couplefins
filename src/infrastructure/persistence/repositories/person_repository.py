@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import func
+from sqlalchemy import ColumnElement, Select, func
 
 from src.domain.entities.person import THEME_PREFERENCES, Person
 from src.domain.literals import parse_literal
@@ -10,6 +10,11 @@ from src.infrastructure.persistence.repositories.base import BaseRepository
 
 class PersonRepository(BaseRepository[Person, PersonModel]):
     _model_class = PersonModel
+
+    def _select(self, *conditions: ColumnElement[bool]) -> Select[PersonModel]:
+        """The people that meet the conditions, in the order they were added: an
+        update moves a row on disk, so a read with no order could swap the two."""
+        return super()._select(*conditions).order_by(PersonModel.created_order)
 
     @staticmethod
     def _to_domain(model: PersonModel) -> Person:

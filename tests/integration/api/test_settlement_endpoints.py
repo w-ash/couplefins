@@ -387,3 +387,27 @@ async def test_a_settlement_amount_that_is_not_positive_once_rounded_is_refused(
         "/api/v1/settlements/candidates", params={"amount": amount}, auth=couple.alice
     )
     assert (record.status_code, candidates.status_code) == (422, 422)
+
+
+async def test_a_profile_change_keeps_settle_ups_columns(
+    client: AsyncClient, couple: Couple
+) -> None:
+    async def columns() -> list[str]:
+        response = await client.get(
+            "/api/v1/settle-up", params={"year": 2026, "month": 1}, auth=couple.alice
+        )
+        assert response.status_code == 200, response.text
+        return [p["name"] for p in response.json()["persons"]]
+
+    assert await columns() == ["Alice", "Bob"]
+    for person_id, auth in (
+        (couple.alice_id, couple.alice),
+        (couple.bob_id, couple.bob),
+    ):
+        changed = await client.patch(
+            f"/api/v1/persons/{person_id}",
+            json={"theme_preference": "dark"},
+            auth=auth,
+        )
+        assert changed.status_code == 200, changed.text
+        assert await columns() == ["Alice", "Bob"]

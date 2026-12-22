@@ -1,3 +1,4 @@
+import attrs
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.infrastructure.persistence.repositories.person_repository import (
@@ -31,6 +32,21 @@ async def test_save_batch_and_get_all(db_session: AsyncSession) -> None:
     assert len(all_persons) == 2
     names = {p.name for p in all_persons}
     assert names == {"Alice", "Bob"}
+
+
+async def test_an_update_never_reorders_the_people(db_session: AsyncSession) -> None:
+    repo = PersonRepository(db_session)
+    await repo.save_batch([ALICE, BOB])
+    await db_session.commit()
+
+    for person in (ALICE, BOB, ALICE):
+        await repo.save(attrs.evolve(person, theme_preference="dark"))
+        await db_session.commit()
+        assert [p.name for p in await repo.get_all()] == ["Alice", "Bob"]
+        assert [p.name for p in await repo.get_by_ids([BOB.id, ALICE.id])] == [
+            "Alice",
+            "Bob",
+        ]
 
 
 async def test_get_by_id_returns_none_for_missing(db_session: AsyncSession) -> None:
