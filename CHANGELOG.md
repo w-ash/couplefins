@@ -10,7 +10,7 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
-## [1.20.6]
+## [1.20.6] - 2026-12-21
 
 ### Added
 
