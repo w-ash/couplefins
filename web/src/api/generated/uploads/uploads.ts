@@ -81,9 +81,10 @@ export const uploadHistory = async ( options?: Parameters<typeof customFetch>[1]
 
 
 export const getUploadHistoryQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/uploads/history`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof uploadHistory>>, unknown>;
     }
 
 
@@ -102,7 +103,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof uploadHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof uploadHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof uploadHistory>>, TError> }
 }
 
 export type UploadHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof uploadHistory>>>
@@ -119,7 +120,7 @@ export function useUploadHistory<TData = Awaited<ReturnType<typeof uploadHistory
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof uploadHistory>>, TError> }
 /** @summary Upload History */
 export function useUploadHistory<TData = Awaited<ReturnType<typeof uploadHistory>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadHistory>>, TError, TData>> & Pick<
@@ -130,21 +131,21 @@ export function useUploadHistory<TData = Awaited<ReturnType<typeof uploadHistory
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof uploadHistory>>, TError> }
 /** @summary Upload History */
 export function useUploadHistory<TData = Awaited<ReturnType<typeof uploadHistory>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof uploadHistory>>, TError> }
 /** @summary Upload History */
 export function useUploadHistory<TData = Awaited<ReturnType<typeof uploadHistory>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof uploadHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof uploadHistory>>, TError> } {
 
   const queryOptions = getUploadHistoryQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof uploadHistory>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

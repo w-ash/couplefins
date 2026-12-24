@@ -81,9 +81,10 @@ export const getDashboard = async (params?: GetDashboardParams, options?: Parame
 
 
 export const getGetDashboardQueryKey = (params?: GetDashboardParams,) => {
-    return [
+    const queryKey = [
     `/api/v1/dashboard`, ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getDashboard>>, HTTPValidationError>;
     }
 
 
@@ -102,7 +103,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDashboard>>, TError> }
 }
 
 export type GetDashboardQueryResult = NonNullable<Awaited<ReturnType<typeof getDashboard>>>
@@ -119,7 +120,7 @@ export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDashboard>>, TError> }
 /** @summary Get Dashboard */
 export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>, TError = HTTPValidationError>(
  params?: GetDashboardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData>> & Pick<
@@ -130,21 +131,21 @@ export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDashboard>>, TError> }
 /** @summary Get Dashboard */
 export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>, TError = HTTPValidationError>(
  params?: GetDashboardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDashboard>>, TError> }
 /** @summary Get Dashboard */
 export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>, TError = HTTPValidationError>(
  params?: GetDashboardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDashboard>>, TError> } {
 
   const queryOptions = getGetDashboardQueryOptions(params,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getDashboard>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

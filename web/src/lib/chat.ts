@@ -30,10 +30,7 @@ export interface ChatMessage {
 }
 
 export type ConfirmationState =
-  | "pending"
-  | "loading"
-  | "confirmed"
-  | "cancelled";
+  "pending" | "loading" | "confirmed" | "cancelled";
 
 interface ChatState {
   messages: ChatMessage[];

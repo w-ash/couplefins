@@ -10,13 +10,13 @@ Install these if you don't have them:
 # Homebrew (skip if already installed)
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
-# Python 3.14 via uv (Python version manager + package manager)
+# Python 3.15 via uv (Python version manager + package manager)
 brew install uv
 
-# Node.js 24 via fnm (fast Node version manager; .node-version names it)
+# Node.js 26 via fnm (fast Node version manager; .node-version names it)
 brew install fnm
-fnm install 24
-fnm use 24
+fnm install 26
+fnm use 26
 
 # pnpm (frontend package manager)
 brew install pnpm

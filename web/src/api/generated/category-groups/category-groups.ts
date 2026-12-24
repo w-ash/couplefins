@@ -104,9 +104,10 @@ export const getCategoryGroups = async ( options?: Parameters<typeof customFetch
 
 
 export const getGetCategoryGroupsQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/category-groups`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getCategoryGroups>>, unknown>;
     }
 
 
@@ -125,7 +126,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCategoryGroups>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCategoryGroups>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCategoryGroups>>, TError> }
 }
 
 export type GetCategoryGroupsQueryResult = NonNullable<Awaited<ReturnType<typeof getCategoryGroups>>>
@@ -142,7 +143,7 @@ export function useGetCategoryGroups<TData = Awaited<ReturnType<typeof getCatego
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCategoryGroups>>, TError> }
 /** @summary Get Category Groups */
 export function useGetCategoryGroups<TData = Awaited<ReturnType<typeof getCategoryGroups>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCategoryGroups>>, TError, TData>> & Pick<
@@ -153,21 +154,21 @@ export function useGetCategoryGroups<TData = Awaited<ReturnType<typeof getCatego
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCategoryGroups>>, TError> }
 /** @summary Get Category Groups */
 export function useGetCategoryGroups<TData = Awaited<ReturnType<typeof getCategoryGroups>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCategoryGroups>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCategoryGroups>>, TError> }
 /** @summary Get Category Groups */
 export function useGetCategoryGroups<TData = Awaited<ReturnType<typeof getCategoryGroups>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCategoryGroups>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCategoryGroups>>, TError> } {
 
   const queryOptions = getGetCategoryGroupsQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCategoryGroups>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -498,9 +499,10 @@ export const getUnmappedCategories = async ( options?: Parameters<typeof customF
 
 
 export const getGetUnmappedCategoriesQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/category-mappings/unmapped`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getUnmappedCategories>>, unknown>;
     }
 
 
@@ -519,7 +521,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUnmappedCategories>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUnmappedCategories>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUnmappedCategories>>, TError> }
 }
 
 export type GetUnmappedCategoriesQueryResult = NonNullable<Awaited<ReturnType<typeof getUnmappedCategories>>>
@@ -536,7 +538,7 @@ export function useGetUnmappedCategories<TData = Awaited<ReturnType<typeof getUn
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUnmappedCategories>>, TError> }
 /** @summary Get Unmapped Categories */
 export function useGetUnmappedCategories<TData = Awaited<ReturnType<typeof getUnmappedCategories>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUnmappedCategories>>, TError, TData>> & Pick<
@@ -547,21 +549,21 @@ export function useGetUnmappedCategories<TData = Awaited<ReturnType<typeof getUn
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUnmappedCategories>>, TError> }
 /** @summary Get Unmapped Categories */
 export function useGetUnmappedCategories<TData = Awaited<ReturnType<typeof getUnmappedCategories>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUnmappedCategories>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUnmappedCategories>>, TError> }
 /** @summary Get Unmapped Categories */
 export function useGetUnmappedCategories<TData = Awaited<ReturnType<typeof getUnmappedCategories>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUnmappedCategories>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUnmappedCategories>>, TError> } {
 
   const queryOptions = getGetUnmappedCategoriesQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getUnmappedCategories>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

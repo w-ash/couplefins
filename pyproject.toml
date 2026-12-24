@@ -2,33 +2,33 @@
 name = "couplefins"
 version = "1.20.7"
 description = "Household finance tool for couples"
-requires-python = ">=3.14,<4.0"
+requires-python = ">=3.15,<4.0"
 dependencies = [
-    "fastapi>=0.165.2",
-    "uvicorn[standard]>=0.55",
+    "fastapi>=0.168.4",
+    "uvicorn[standard]>=0.58",
     "httpx>=0.29",
     "structlog>=26.1",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
     "sqlalchemy[asyncio]>=2.1.10",
     "asyncpg>=0.32",
-    "psycopg[binary]>=3.3.9",
+    "psycopg[binary]>=3.3.11",
     "alembic>=1.20.1",
-    "python-multipart>=0.0.34",
+    "python-multipart>=0.0.37",
     "attrs>=26.1.0,<27.0.0",
     "argon2-cffi>=24.0",
     "PyJWT[crypto]>=2.15.1",
-    "anthropic>=2.17,<3",
-    "mcp>=2.3,<3",
-    "mcp-types>=2.3,<3",
+    "anthropic>=2.25,<3",
+    "mcp>=2.4.1,<3",
+    "mcp-types>=2.4.1,<3",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=9.2",
     "pytest-asyncio>=1.5",
-    "ruff>=0.17.6",
-    "basedpyright>=1.40",
+    "ruff>=0.17.8",
+    "basedpyright>=1.40.3",
     "pre-commit>=4.7",
     "vulture>=2.15",
     "pytest-xdist>=3.8",
@@ -39,12 +39,12 @@ package = false
 # Single source of truth for the uv version. The Dockerfile's uv image tag must
 # stay in step: uv refuses a uv.lock whose schema is newer than it understands,
 # and that failure surfaces at deploy time, long after CI has gone green.
-required-version = ">=0.13,<0.14"
+required-version = ">=0.14,<0.15"
 
 # ── Ruff ───────────────────────────────────────
 [tool.ruff]
 line-length = 88
-target-version = "py314"
+target-version = "py315"
 preview = true
 output-format = "full"
 
@@ -78,8 +78,8 @@ ignore = [
     "typing-only-first-party-import",       # TYPE_CHECKING imports are obsolete with PEP 649
     "typing-only-third-party-import",       # TYPE_CHECKING imports are obsolete with PEP 649
     "typing-only-standard-library-import",  # TYPE_CHECKING imports are obsolete with PEP 649
-    "runtime-cast-value",                   # quoted cast types contradict PEP 649
-    "raise-vanilla-args",                   # long exception messages — clear errors are good
+    "cast-with-unquoted-type",                   # quoted cast types contradict PEP 649
+    "raise-exception-with-message",                   # long exception messages — clear errors are good
 ]
 fixable = ["ALL"]
 
@@ -92,7 +92,7 @@ fixable = ["ALL"]
     "unused-async",  # FastAPI async handlers without await
 ]
 "src/application/use_cases/**/*.py" = [
-    "no-self-use",  # Stateless execute() is intentional — use case architecture pattern
+    "unused-self",  # Stateless execute() is intentional — use case architecture pattern
 ]
 "src/interface/mcp/confirmation.py" = [
     "hardcoded-password-string",     # CONFIRM_TOKEN_FIELD holds a JSON field NAME ("confirm_token"),
@@ -130,13 +130,13 @@ fixable = ["ALL"]
 "tests/**/*.py" = [
     "assert",     # Allow assert
     "hardcoded-password-string",     # Hardcoded password strings in tests
-    "hardcoded-password-func-arg",     # Hardcoded password arguments in tests
-    "hardcoded-password-default",     # Hardcoded password defaults in tests
-    "unused-function-argument",   # Unused function args (fixtures)
-    "unused-method-argument",   # Unused method args (fixtures)
+    "hardcoded-password-argument",     # Hardcoded password arguments in tests
+    "hardcoded-password-parameter-default",     # Hardcoded password defaults in tests
+    "unused-function-parameter",   # Unused function args (fixtures)
+    "unused-method-parameter",   # Unused method args (fixtures)
     "magic-value-comparison",  # Magic numbers in tests
-    "too-many-arguments",  # Many args in factory functions
-    "no-self-use",  # Test methods in classes don't use self
+    "too-many-parameters",  # Many args in factory functions
+    "unused-self",  # Test methods in classes don't use self
     "import-outside-top-level",  # Deferred imports in fixtures
     "import-private-name",  # Private imports (_shared helpers)
     "pytest-raises-too-broad",    # Broad pytest.raises
@@ -169,7 +169,7 @@ docstring-code-line-length = "dynamic"
 include = ["src"]
 exclude = ["tests", "**/__pycache__"]
 typeCheckingMode = "strict"
-pythonVersion = "3.14"
+pythonVersion = "3.15"
 pythonPlatform = "All"
 venvPath = "."
 venv = ".venv"

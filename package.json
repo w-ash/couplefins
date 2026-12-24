@@ -4,7 +4,8 @@
     "dev": "concurrently -n api,web -c blue,green \"uv run uvicorn src.interface.api.app:app --reload --port 8001 --reload-dir src\" \"pnpm --prefix web dev\"",
     "test": "pnpm --prefix web test",
     "check": "pnpm --prefix web check",
-    "generate": "pnpm --prefix web generate"
+    "generate": "pnpm --prefix web generate",
+    "deps": "uv lock --upgrade && uv sync && pnpm update && pnpm --prefix web update && docker compose up -d --pull always --wait"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

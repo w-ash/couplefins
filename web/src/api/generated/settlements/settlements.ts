@@ -254,9 +254,10 @@ export const getSettleUpData = async (params: GetSettleUpDataParams, options?: P
 
 
 export const getGetSettleUpDataQueryKey = (params?: GetSettleUpDataParams,) => {
-    return [
+    const queryKey = [
     `/api/v1/settle-up`, ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getSettleUpData>>, HTTPValidationError>;
     }
 
 
@@ -275,7 +276,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSettleUpData>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSettleUpData>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettleUpData>>, TError> }
 }
 
 export type GetSettleUpDataQueryResult = NonNullable<Awaited<ReturnType<typeof getSettleUpData>>>
@@ -292,7 +293,7 @@ export function useGetSettleUpData<TData = Awaited<ReturnType<typeof getSettleUp
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettleUpData>>, TError> }
 /** @summary Get Settle Up Data */
 export function useGetSettleUpData<TData = Awaited<ReturnType<typeof getSettleUpData>>, TError = HTTPValidationError>(
  params: GetSettleUpDataParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettleUpData>>, TError, TData>> & Pick<
@@ -303,21 +304,21 @@ export function useGetSettleUpData<TData = Awaited<ReturnType<typeof getSettleUp
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettleUpData>>, TError> }
 /** @summary Get Settle Up Data */
 export function useGetSettleUpData<TData = Awaited<ReturnType<typeof getSettleUpData>>, TError = HTTPValidationError>(
  params: GetSettleUpDataParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettleUpData>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettleUpData>>, TError> }
 /** @summary Get Settle Up Data */
 export function useGetSettleUpData<TData = Awaited<ReturnType<typeof getSettleUpData>>, TError = HTTPValidationError>(
  params: GetSettleUpDataParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettleUpData>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettleUpData>>, TError> } {
 
   const queryOptions = getGetSettleUpDataQueryOptions(params,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettleUpData>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -503,9 +504,10 @@ export const getSettlementCandidates = async (params: GetSettlementCandidatesPar
 
 
 export const getGetSettlementCandidatesQueryKey = (params?: GetSettlementCandidatesParams,) => {
-    return [
+    const queryKey = [
     `/api/v1/settlements/candidates`, ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getSettlementCandidates>>, HTTPValidationError>;
     }
 
 
@@ -524,7 +526,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSettlementCandidates>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSettlementCandidates>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettlementCandidates>>, TError> }
 }
 
 export type GetSettlementCandidatesQueryResult = NonNullable<Awaited<ReturnType<typeof getSettlementCandidates>>>
@@ -541,7 +543,7 @@ export function useGetSettlementCandidates<TData = Awaited<ReturnType<typeof get
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettlementCandidates>>, TError> }
 /** @summary Get Settlement Candidates */
 export function useGetSettlementCandidates<TData = Awaited<ReturnType<typeof getSettlementCandidates>>, TError = HTTPValidationError>(
  params: GetSettlementCandidatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlementCandidates>>, TError, TData>> & Pick<
@@ -552,21 +554,21 @@ export function useGetSettlementCandidates<TData = Awaited<ReturnType<typeof get
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettlementCandidates>>, TError> }
 /** @summary Get Settlement Candidates */
 export function useGetSettlementCandidates<TData = Awaited<ReturnType<typeof getSettlementCandidates>>, TError = HTTPValidationError>(
  params: GetSettlementCandidatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlementCandidates>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettlementCandidates>>, TError> }
 /** @summary Get Settlement Candidates */
 export function useGetSettlementCandidates<TData = Awaited<ReturnType<typeof getSettlementCandidates>>, TError = HTTPValidationError>(
  params: GetSettlementCandidatesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSettlementCandidates>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettlementCandidates>>, TError> } {
 
   const queryOptions = getGetSettlementCandidatesQueryOptions(params,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettlementCandidates>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

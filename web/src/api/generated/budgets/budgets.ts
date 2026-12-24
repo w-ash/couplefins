@@ -110,9 +110,10 @@ export const getBudgetOverview = async (params?: GetBudgetOverviewParams, option
 
 
 export const getGetBudgetOverviewQueryKey = (params?: GetBudgetOverviewParams,) => {
-    return [
+    const queryKey = [
     `/api/v1/budgets/overview`, ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getBudgetOverview>>, HTTPValidationError>;
     }
 
 
@@ -131,7 +132,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBudgetOverview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBudgetOverview>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBudgetOverview>>, TError> }
 }
 
 export type GetBudgetOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getBudgetOverview>>>
@@ -148,7 +149,7 @@ export function useGetBudgetOverview<TData = Awaited<ReturnType<typeof getBudget
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBudgetOverview>>, TError> }
 /** @summary Get Budget Overview */
 export function useGetBudgetOverview<TData = Awaited<ReturnType<typeof getBudgetOverview>>, TError = HTTPValidationError>(
  params?: GetBudgetOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBudgetOverview>>, TError, TData>> & Pick<
@@ -159,21 +160,21 @@ export function useGetBudgetOverview<TData = Awaited<ReturnType<typeof getBudget
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBudgetOverview>>, TError> }
 /** @summary Get Budget Overview */
 export function useGetBudgetOverview<TData = Awaited<ReturnType<typeof getBudgetOverview>>, TError = HTTPValidationError>(
  params?: GetBudgetOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBudgetOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBudgetOverview>>, TError> }
 /** @summary Get Budget Overview */
 export function useGetBudgetOverview<TData = Awaited<ReturnType<typeof getBudgetOverview>>, TError = HTTPValidationError>(
  params?: GetBudgetOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBudgetOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBudgetOverview>>, TError> } {
 
   const queryOptions = getGetBudgetOverviewQueryOptions(params,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBudgetOverview>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -210,9 +211,10 @@ export const getBudgets = async ( options?: Parameters<typeof customFetch>[1]): 
 
 
 export const getGetBudgetsQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/budgets`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getBudgets>>, unknown>;
     }
 
 
@@ -231,7 +233,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBudgets>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBudgets>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBudgets>>, TError> }
 }
 
 export type GetBudgetsQueryResult = NonNullable<Awaited<ReturnType<typeof getBudgets>>>
@@ -248,7 +250,7 @@ export function useGetBudgets<TData = Awaited<ReturnType<typeof getBudgets>>, TE
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBudgets>>, TError> }
 /** @summary Get Budgets */
 export function useGetBudgets<TData = Awaited<ReturnType<typeof getBudgets>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBudgets>>, TError, TData>> & Pick<
@@ -259,21 +261,21 @@ export function useGetBudgets<TData = Awaited<ReturnType<typeof getBudgets>>, TE
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBudgets>>, TError> }
 /** @summary Get Budgets */
 export function useGetBudgets<TData = Awaited<ReturnType<typeof getBudgets>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBudgets>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBudgets>>, TError> }
 /** @summary Get Budgets */
 export function useGetBudgets<TData = Awaited<ReturnType<typeof getBudgets>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBudgets>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBudgets>>, TError> } {
 
   const queryOptions = getGetBudgetsQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBudgets>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

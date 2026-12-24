@@ -5,8 +5,7 @@ import {
 
 /** A single month, or an explicit inclusive date range (YYYY-MM-DD). */
 export type TransactionsRange =
-  | { year: number; month: number }
-  | { startDate: string; endDate: string };
+  { year: number; month: number } | { startDate: string; endDate: string };
 
 /** Everything a cross-page link into Transactions can pre-apply. */
 export interface TransactionsLink {

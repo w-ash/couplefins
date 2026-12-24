@@ -81,9 +81,10 @@ export const getSpendingTrends = async (params?: GetSpendingTrendsParams, option
 
 
 export const getGetSpendingTrendsQueryKey = (params?: GetSpendingTrendsParams,) => {
-    return [
+    const queryKey = [
     `/api/v1/insights/spending-trends`, ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getSpendingTrends>>, HTTPValidationError>;
     }
 
 
@@ -102,7 +103,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSpendingTrends>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSpendingTrends>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSpendingTrends>>, TError> }
 }
 
 export type GetSpendingTrendsQueryResult = NonNullable<Awaited<ReturnType<typeof getSpendingTrends>>>
@@ -119,7 +120,7 @@ export function useGetSpendingTrends<TData = Awaited<ReturnType<typeof getSpendi
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSpendingTrends>>, TError> }
 /** @summary Get Spending Trends */
 export function useGetSpendingTrends<TData = Awaited<ReturnType<typeof getSpendingTrends>>, TError = HTTPValidationError>(
  params?: GetSpendingTrendsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSpendingTrends>>, TError, TData>> & Pick<
@@ -130,21 +131,21 @@ export function useGetSpendingTrends<TData = Awaited<ReturnType<typeof getSpendi
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSpendingTrends>>, TError> }
 /** @summary Get Spending Trends */
 export function useGetSpendingTrends<TData = Awaited<ReturnType<typeof getSpendingTrends>>, TError = HTTPValidationError>(
  params?: GetSpendingTrendsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSpendingTrends>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSpendingTrends>>, TError> }
 /** @summary Get Spending Trends */
 export function useGetSpendingTrends<TData = Awaited<ReturnType<typeof getSpendingTrends>>, TError = HTTPValidationError>(
  params?: GetSpendingTrendsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSpendingTrends>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSpendingTrends>>, TError> } {
 
   const queryOptions = getGetSpendingTrendsQueryOptions(params,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSpendingTrends>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

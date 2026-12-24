@@ -101,9 +101,10 @@ export const getTokens = async ( options?: Parameters<typeof customFetch>[1]): P
 
 
 export const getGetTokensQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/tokens`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getTokens>>, unknown>;
     }
 
 
@@ -122,7 +123,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTokens>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTokens>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokens>>, TError> }
 }
 
 export type GetTokensQueryResult = NonNullable<Awaited<ReturnType<typeof getTokens>>>
@@ -139,7 +140,7 @@ export function useGetTokens<TData = Awaited<ReturnType<typeof getTokens>>, TErr
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokens>>, TError> }
 /** @summary Get Tokens */
 export function useGetTokens<TData = Awaited<ReturnType<typeof getTokens>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTokens>>, TError, TData>> & Pick<
@@ -150,21 +151,21 @@ export function useGetTokens<TData = Awaited<ReturnType<typeof getTokens>>, TErr
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokens>>, TError> }
 /** @summary Get Tokens */
 export function useGetTokens<TData = Awaited<ReturnType<typeof getTokens>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTokens>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokens>>, TError> }
 /** @summary Get Tokens */
 export function useGetTokens<TData = Awaited<ReturnType<typeof getTokens>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTokens>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokens>>, TError> } {
 
   const queryOptions = getGetTokensQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokens>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -273,9 +274,10 @@ export const getTokenWarnings = async ( options?: Parameters<typeof customFetch>
 
 
 export const getGetTokenWarningsQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/tokens/warnings`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getTokenWarnings>>, unknown>;
     }
 
 
@@ -294,7 +296,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTokenWarnings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTokenWarnings>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokenWarnings>>, TError> }
 }
 
 export type GetTokenWarningsQueryResult = NonNullable<Awaited<ReturnType<typeof getTokenWarnings>>>
@@ -314,7 +316,7 @@ export function useGetTokenWarnings<TData = Awaited<ReturnType<typeof getTokenWa
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokenWarnings>>, TError> }
 /**
  * Tokens within 14 days of expiry, for the banner on every page.
  * @summary Get Token Warnings
@@ -328,7 +330,7 @@ export function useGetTokenWarnings<TData = Awaited<ReturnType<typeof getTokenWa
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokenWarnings>>, TError> }
 /**
  * Tokens within 14 days of expiry, for the banner on every page.
  * @summary Get Token Warnings
@@ -336,7 +338,7 @@ export function useGetTokenWarnings<TData = Awaited<ReturnType<typeof getTokenWa
 export function useGetTokenWarnings<TData = Awaited<ReturnType<typeof getTokenWarnings>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTokenWarnings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokenWarnings>>, TError> }
 /**
  * Tokens within 14 days of expiry, for the banner on every page.
  * @summary Get Token Warnings
@@ -344,11 +346,11 @@ export function useGetTokenWarnings<TData = Awaited<ReturnType<typeof getTokenWa
 export function useGetTokenWarnings<TData = Awaited<ReturnType<typeof getTokenWarnings>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTokenWarnings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokenWarnings>>, TError> } {
 
   const queryOptions = getGetTokenWarningsQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokenWarnings>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -385,9 +387,10 @@ export const getTokenRoles = async ( options?: Parameters<typeof customFetch>[1]
 
 
 export const getGetTokenRolesQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/tokens/roles`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getTokenRoles>>, unknown>;
     }
 
 
@@ -406,7 +409,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTokenRoles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTokenRoles>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokenRoles>>, TError> }
 }
 
 export type GetTokenRolesQueryResult = NonNullable<Awaited<ReturnType<typeof getTokenRoles>>>
@@ -423,7 +426,7 @@ export function useGetTokenRoles<TData = Awaited<ReturnType<typeof getTokenRoles
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokenRoles>>, TError> }
 /** @summary Get Token Roles */
 export function useGetTokenRoles<TData = Awaited<ReturnType<typeof getTokenRoles>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTokenRoles>>, TError, TData>> & Pick<
@@ -434,21 +437,21 @@ export function useGetTokenRoles<TData = Awaited<ReturnType<typeof getTokenRoles
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokenRoles>>, TError> }
 /** @summary Get Token Roles */
 export function useGetTokenRoles<TData = Awaited<ReturnType<typeof getTokenRoles>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTokenRoles>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokenRoles>>, TError> }
 /** @summary Get Token Roles */
 export function useGetTokenRoles<TData = Awaited<ReturnType<typeof getTokenRoles>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTokenRoles>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokenRoles>>, TError> } {
 
   const queryOptions = getGetTokenRolesQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTokenRoles>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

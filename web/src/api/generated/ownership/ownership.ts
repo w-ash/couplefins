@@ -76,9 +76,10 @@ export const getAreas = async ( options?: Parameters<typeof customFetch>[1]): Pr
 
 
 export const getGetAreasQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/ownership/areas`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getAreas>>, unknown>;
     }
 
 
@@ -97,7 +98,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAreas>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAreas>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAreas>>, TError> }
 }
 
 export type GetAreasQueryResult = NonNullable<Awaited<ReturnType<typeof getAreas>>>
@@ -117,7 +118,7 @@ export function useGetAreas<TData = Awaited<ReturnType<typeof getAreas>>, TError
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAreas>>, TError> }
 /**
  * Each area's figures from the plan model's newest snapshot, as of its date.
  * @summary Get Areas
@@ -131,7 +132,7 @@ export function useGetAreas<TData = Awaited<ReturnType<typeof getAreas>>, TError
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAreas>>, TError> }
 /**
  * Each area's figures from the plan model's newest snapshot, as of its date.
  * @summary Get Areas
@@ -139,7 +140,7 @@ export function useGetAreas<TData = Awaited<ReturnType<typeof getAreas>>, TError
 export function useGetAreas<TData = Awaited<ReturnType<typeof getAreas>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAreas>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAreas>>, TError> }
 /**
  * Each area's figures from the plan model's newest snapshot, as of its date.
  * @summary Get Areas
@@ -147,11 +148,11 @@ export function useGetAreas<TData = Awaited<ReturnType<typeof getAreas>>, TError
 export function useGetAreas<TData = Awaited<ReturnType<typeof getAreas>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAreas>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAreas>>, TError> } {
 
   const queryOptions = getGetAreasQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAreas>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -189,9 +190,10 @@ export const getAreaTrends = async ( options?: Parameters<typeof customFetch>[1]
 
 
 export const getGetAreaTrendsQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/ownership/areas/trends`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getAreaTrends>>, unknown>;
     }
 
 
@@ -210,7 +212,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAreaTrends>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAreaTrends>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAreaTrends>>, TError> }
 }
 
 export type GetAreaTrendsQueryResult = NonNullable<Awaited<ReturnType<typeof getAreaTrends>>>
@@ -230,7 +232,7 @@ export function useGetAreaTrends<TData = Awaited<ReturnType<typeof getAreaTrends
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAreaTrends>>, TError> }
 /**
  * Each area's budget, committed, and forecast over the snapshot dates, with bands.
  * @summary Get Area Trends
@@ -244,7 +246,7 @@ export function useGetAreaTrends<TData = Awaited<ReturnType<typeof getAreaTrends
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAreaTrends>>, TError> }
 /**
  * Each area's budget, committed, and forecast over the snapshot dates, with bands.
  * @summary Get Area Trends
@@ -252,7 +254,7 @@ export function useGetAreaTrends<TData = Awaited<ReturnType<typeof getAreaTrends
 export function useGetAreaTrends<TData = Awaited<ReturnType<typeof getAreaTrends>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAreaTrends>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAreaTrends>>, TError> }
 /**
  * Each area's budget, committed, and forecast over the snapshot dates, with bands.
  * @summary Get Area Trends
@@ -260,11 +262,11 @@ export function useGetAreaTrends<TData = Awaited<ReturnType<typeof getAreaTrends
 export function useGetAreaTrends<TData = Awaited<ReturnType<typeof getAreaTrends>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAreaTrends>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAreaTrends>>, TError> } {
 
   const queryOptions = getGetAreaTrendsQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAreaTrends>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -302,9 +304,10 @@ export const getCostLines = async (itemId: string, options?: Parameters<typeof c
 
 
 export const getGetCostLinesQueryKey = (itemId: string,) => {
-    return [
+    const queryKey = [
     `/api/v1/ownership/items/${itemId}/cost-lines`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getCostLines>>, HTTPValidationError>;
     }
 
 
@@ -323,7 +326,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: itemId !== null && itemId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCostLines>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: itemId !== null && itemId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCostLines>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCostLines>>, TError> }
 }
 
 export type GetCostLinesQueryResult = NonNullable<Awaited<ReturnType<typeof getCostLines>>>
@@ -343,7 +346,7 @@ export function useGetCostLines<TData = Awaited<ReturnType<typeof getCostLines>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCostLines>>, TError> }
 /**
  * An item's cost lines from the newest snapshot, with their sums.
  * @summary Get Cost Lines
@@ -357,7 +360,7 @@ export function useGetCostLines<TData = Awaited<ReturnType<typeof getCostLines>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCostLines>>, TError> }
 /**
  * An item's cost lines from the newest snapshot, with their sums.
  * @summary Get Cost Lines
@@ -365,7 +368,7 @@ export function useGetCostLines<TData = Awaited<ReturnType<typeof getCostLines>>
 export function useGetCostLines<TData = Awaited<ReturnType<typeof getCostLines>>, TError = HTTPValidationError>(
  itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCostLines>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCostLines>>, TError> }
 /**
  * An item's cost lines from the newest snapshot, with their sums.
  * @summary Get Cost Lines
@@ -373,11 +376,11 @@ export function useGetCostLines<TData = Awaited<ReturnType<typeof getCostLines>>
 export function useGetCostLines<TData = Awaited<ReturnType<typeof getCostLines>>, TError = HTTPValidationError>(
  itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCostLines>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCostLines>>, TError> } {
 
   const queryOptions = getGetCostLinesQueryOptions(itemId,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCostLines>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

@@ -100,9 +100,10 @@ export const getPersons = async ( options?: Parameters<typeof customFetch>[1]): 
 
 
 export const getGetPersonsQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/persons/`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getPersons>>, unknown>;
     }
 
 
@@ -121,7 +122,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPersons>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPersons>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPersons>>, TError> }
 }
 
 export type GetPersonsQueryResult = NonNullable<Awaited<ReturnType<typeof getPersons>>>
@@ -138,7 +139,7 @@ export function useGetPersons<TData = Awaited<ReturnType<typeof getPersons>>, TE
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPersons>>, TError> }
 /** @summary Get Persons */
 export function useGetPersons<TData = Awaited<ReturnType<typeof getPersons>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPersons>>, TError, TData>> & Pick<
@@ -149,21 +150,21 @@ export function useGetPersons<TData = Awaited<ReturnType<typeof getPersons>>, TE
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPersons>>, TError> }
 /** @summary Get Persons */
 export function useGetPersons<TData = Awaited<ReturnType<typeof getPersons>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPersons>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPersons>>, TError> }
 /** @summary Get Persons */
 export function useGetPersons<TData = Awaited<ReturnType<typeof getPersons>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPersons>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPersons>>, TError> } {
 
   const queryOptions = getGetPersonsQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPersons>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -349,9 +350,10 @@ export const previewAdjustments = async (personId: string,
 export const getPreviewAdjustmentsQueryKey = (personId: string,
     year: number,
     month: number,) => {
-    return [
+    const queryKey = [
     `/api/v1/persons/${personId}/adjustments/${year}/${month}`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof previewAdjustments>>, HTTPValidationError>;
     }
 
 
@@ -372,7 +374,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: personId !== null && personId !== undefined && year !== null && year !== undefined && month !== null && month !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof previewAdjustments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: personId !== null && personId !== undefined && year !== null && year !== undefined && month !== null && month !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof previewAdjustments>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof previewAdjustments>>, TError> }
 }
 
 export type PreviewAdjustmentsQueryResult = NonNullable<Awaited<ReturnType<typeof previewAdjustments>>>
@@ -391,7 +393,7 @@ export function usePreviewAdjustments<TData = Awaited<ReturnType<typeof previewA
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof previewAdjustments>>, TError> }
 /** @summary Preview Adjustments */
 export function usePreviewAdjustments<TData = Awaited<ReturnType<typeof previewAdjustments>>, TError = HTTPValidationError>(
  personId: string,
@@ -404,25 +406,25 @@ export function usePreviewAdjustments<TData = Awaited<ReturnType<typeof previewA
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof previewAdjustments>>, TError> }
 /** @summary Preview Adjustments */
 export function usePreviewAdjustments<TData = Awaited<ReturnType<typeof previewAdjustments>>, TError = HTTPValidationError>(
  personId: string,
     year: number,
     month: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewAdjustments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof previewAdjustments>>, TError> }
 /** @summary Preview Adjustments */
 export function usePreviewAdjustments<TData = Awaited<ReturnType<typeof previewAdjustments>>, TError = HTTPValidationError>(
  personId: string,
     year: number,
     month: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewAdjustments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof previewAdjustments>>, TError> } {
 
   const queryOptions = getPreviewAdjustmentsQueryOptions(personId,year,month,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof previewAdjustments>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -465,9 +467,10 @@ export const exportAdjustments = async (personId: string,
 export const getExportAdjustmentsQueryKey = (personId: string,
     year: number,
     month: number,) => {
-    return [
+    const queryKey = [
     `/api/v1/persons/${personId}/export/${year}/${month}`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof exportAdjustments>>, HTTPValidationError>;
     }
 
 
@@ -488,7 +491,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: personId !== null && personId !== undefined && year !== null && year !== undefined && month !== null && month !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportAdjustments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: personId !== null && personId !== undefined && year !== null && year !== undefined && month !== null && month !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportAdjustments>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportAdjustments>>, TError> }
 }
 
 export type ExportAdjustmentsQueryResult = NonNullable<Awaited<ReturnType<typeof exportAdjustments>>>
@@ -507,7 +510,7 @@ export function useExportAdjustments<TData = Awaited<ReturnType<typeof exportAdj
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportAdjustments>>, TError> }
 /** @summary Export Adjustments */
 export function useExportAdjustments<TData = Awaited<ReturnType<typeof exportAdjustments>>, TError = HTTPValidationError>(
  personId: string,
@@ -520,25 +523,25 @@ export function useExportAdjustments<TData = Awaited<ReturnType<typeof exportAdj
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportAdjustments>>, TError> }
 /** @summary Export Adjustments */
 export function useExportAdjustments<TData = Awaited<ReturnType<typeof exportAdjustments>>, TError = HTTPValidationError>(
  personId: string,
     year: number,
     month: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportAdjustments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportAdjustments>>, TError> }
 /** @summary Export Adjustments */
 export function useExportAdjustments<TData = Awaited<ReturnType<typeof exportAdjustments>>, TError = HTTPValidationError>(
  personId: string,
     year: number,
     month: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportAdjustments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportAdjustments>>, TError> } {
 
   const queryOptions = getExportAdjustmentsQueryOptions(personId,year,month,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportAdjustments>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

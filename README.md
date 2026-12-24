@@ -12,9 +12,9 @@ Each person exports their Monarch CSV, uploads it, and reviews their shared tran
 
 ## Prerequisites
 
-- Python 3.14+
+- Python 3.15+
 - [uv](https://docs.astral.sh/uv/) for dependency management
-- Node.js 24 and [pnpm](https://pnpm.io/) for the web UI
+- Node.js 26 and [pnpm](https://pnpm.io/) for the web UI
 - PostgreSQL 18 — either a [Neon](https://neon.tech) account (recommended) or a local install
 
 ## Database Setup

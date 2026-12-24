@@ -71,7 +71,7 @@ def install_support(sync_url: str) -> None:
     asyncio.run(_seed())
     tables = ", ".join(f"'public.{t}'" for t in Base.metadata.tables)
     inserts = " ".join(
-        f"INSERT INTO public.{t} SELECT * FROM test_support.{t};"  # ruff: ignore[hardcoded-sql-expression]
+        f"INSERT INTO public.{t} SELECT * FROM test_support.{t};"  # ruff: ignore[suspicious-sql-string-construction]
         for t in _SEEDED
     )
     engine = create_engine(sync_url)
@@ -80,12 +80,12 @@ def install_support(sync_url: str) -> None:
         for table in _SEEDED:
             conn.execute(
                 text(
-                    f"CREATE TABLE test_support.{table} AS SELECT * FROM public.{table}"  # ruff: ignore[hardcoded-sql-expression]
+                    f"CREATE TABLE test_support.{table} AS SELECT * FROM public.{table}"  # ruff: ignore[suspicious-sql-string-construction]
                 )
             )
         conn.execute(
             text(
-                "CREATE FUNCTION test_support.empty_all() RETURNS void "  # ruff: ignore[hardcoded-sql-expression]
+                "CREATE FUNCTION test_support.empty_all() RETURNS void "  # ruff: ignore[suspicious-sql-string-construction]
                 "LANGUAGE plpgsql AS $$ DECLARE written text; BEGIN "
                 "SELECT string_agg(t, ', ') INTO written "
                 f"FROM unnest(ARRAY[{tables}]) t WHERE pg_relation_size(t) > 0; "

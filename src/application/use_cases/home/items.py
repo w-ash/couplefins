@@ -285,7 +285,7 @@ CLEARED_BY_MOVE: Final = ("pick", "owner_person_id", "phase_id", "priority")
 _MOVED_FIELDS: Final = ("type", "parent_id", *CLEARED_BY_MOVE)
 
 
-async def apply_move(  # ruff: ignore[too-many-arguments] (a move has these parts)
+async def apply_move(  # ruff: ignore[too-many-parameters] (a move has these parts)
     uow: UnitOfWorkProtocol,
     recorder: ChangeRecorder,
     item: Item,

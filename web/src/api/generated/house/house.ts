@@ -113,9 +113,10 @@ export const getHouse = async ( options?: Parameters<typeof customFetch>[1]): Pr
 
 
 export const getGetHouseQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/house`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getHouse>>, unknown>;
     }
 
 
@@ -134,7 +135,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHouse>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHouse>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHouse>>, TError> }
 }
 
 export type GetHouseQueryResult = NonNullable<Awaited<ReturnType<typeof getHouse>>>
@@ -151,7 +152,7 @@ export function useGetHouse<TData = Awaited<ReturnType<typeof getHouse>>, TError
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHouse>>, TError> }
 /** @summary Get House */
 export function useGetHouse<TData = Awaited<ReturnType<typeof getHouse>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHouse>>, TError, TData>> & Pick<
@@ -162,21 +163,21 @@ export function useGetHouse<TData = Awaited<ReturnType<typeof getHouse>>, TError
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHouse>>, TError> }
 /** @summary Get House */
 export function useGetHouse<TData = Awaited<ReturnType<typeof getHouse>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHouse>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHouse>>, TError> }
 /** @summary Get House */
 export function useGetHouse<TData = Awaited<ReturnType<typeof getHouse>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHouse>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHouse>>, TError> } {
 
   const queryOptions = getGetHouseQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHouse>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -213,9 +214,10 @@ export const getCoOwnedAsset = async ( options?: Parameters<typeof customFetch>[
 
 
 export const getGetCoOwnedAssetQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/house/asset`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getCoOwnedAsset>>, unknown>;
     }
 
 
@@ -234,7 +236,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCoOwnedAsset>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCoOwnedAsset>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCoOwnedAsset>>, TError> }
 }
 
 export type GetCoOwnedAssetQueryResult = NonNullable<Awaited<ReturnType<typeof getCoOwnedAsset>>>
@@ -251,7 +253,7 @@ export function useGetCoOwnedAsset<TData = Awaited<ReturnType<typeof getCoOwnedA
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCoOwnedAsset>>, TError> }
 /** @summary Get Co Owned Asset */
 export function useGetCoOwnedAsset<TData = Awaited<ReturnType<typeof getCoOwnedAsset>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCoOwnedAsset>>, TError, TData>> & Pick<
@@ -262,21 +264,21 @@ export function useGetCoOwnedAsset<TData = Awaited<ReturnType<typeof getCoOwnedA
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCoOwnedAsset>>, TError> }
 /** @summary Get Co Owned Asset */
 export function useGetCoOwnedAsset<TData = Awaited<ReturnType<typeof getCoOwnedAsset>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCoOwnedAsset>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCoOwnedAsset>>, TError> }
 /** @summary Get Co Owned Asset */
 export function useGetCoOwnedAsset<TData = Awaited<ReturnType<typeof getCoOwnedAsset>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCoOwnedAsset>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCoOwnedAsset>>, TError> } {
 
   const queryOptions = getGetCoOwnedAssetQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCoOwnedAsset>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -384,9 +386,10 @@ export const listManualEntries = async ( options?: Parameters<typeof customFetch
 
 
 export const getListManualEntriesQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/house/manual-entries`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listManualEntries>>, unknown>;
     }
 
 
@@ -405,7 +408,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listManualEntries>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listManualEntries>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listManualEntries>>, TError> }
 }
 
 export type ListManualEntriesQueryResult = NonNullable<Awaited<ReturnType<typeof listManualEntries>>>
@@ -422,7 +425,7 @@ export function useListManualEntries<TData = Awaited<ReturnType<typeof listManua
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listManualEntries>>, TError> }
 /** @summary List Manual Entries */
 export function useListManualEntries<TData = Awaited<ReturnType<typeof listManualEntries>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listManualEntries>>, TError, TData>> & Pick<
@@ -433,21 +436,21 @@ export function useListManualEntries<TData = Awaited<ReturnType<typeof listManua
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listManualEntries>>, TError> }
 /** @summary List Manual Entries */
 export function useListManualEntries<TData = Awaited<ReturnType<typeof listManualEntries>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listManualEntries>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listManualEntries>>, TError> }
 /** @summary List Manual Entries */
 export function useListManualEntries<TData = Awaited<ReturnType<typeof listManualEntries>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listManualEntries>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listManualEntries>>, TError> } {
 
   const queryOptions = getListManualEntriesQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listManualEntries>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -626,9 +629,10 @@ export const listLoans = async ( options?: Parameters<typeof customFetch>[1]): P
 
 
 export const getListLoansQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/house/loans`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listLoans>>, unknown>;
     }
 
 
@@ -647,7 +651,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLoans>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLoans>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLoans>>, TError> }
 }
 
 export type ListLoansQueryResult = NonNullable<Awaited<ReturnType<typeof listLoans>>>
@@ -664,7 +668,7 @@ export function useListLoans<TData = Awaited<ReturnType<typeof listLoans>>, TErr
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLoans>>, TError> }
 /** @summary List Loans */
 export function useListLoans<TData = Awaited<ReturnType<typeof listLoans>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLoans>>, TError, TData>> & Pick<
@@ -675,21 +679,21 @@ export function useListLoans<TData = Awaited<ReturnType<typeof listLoans>>, TErr
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLoans>>, TError> }
 /** @summary List Loans */
 export function useListLoans<TData = Awaited<ReturnType<typeof listLoans>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLoans>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLoans>>, TError> }
 /** @summary List Loans */
 export function useListLoans<TData = Awaited<ReturnType<typeof listLoans>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLoans>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLoans>>, TError> } {
 
   const queryOptions = getListLoansQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLoans>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1156,9 +1160,10 @@ export const listObligations = async ( options?: Parameters<typeof customFetch>[
 
 
 export const getListObligationsQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/house/obligations`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listObligations>>, unknown>;
     }
 
 
@@ -1177,7 +1182,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listObligations>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listObligations>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listObligations>>, TError> }
 }
 
 export type ListObligationsQueryResult = NonNullable<Awaited<ReturnType<typeof listObligations>>>
@@ -1194,7 +1199,7 @@ export function useListObligations<TData = Awaited<ReturnType<typeof listObligat
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listObligations>>, TError> }
 /** @summary List Obligations */
 export function useListObligations<TData = Awaited<ReturnType<typeof listObligations>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listObligations>>, TError, TData>> & Pick<
@@ -1205,21 +1210,21 @@ export function useListObligations<TData = Awaited<ReturnType<typeof listObligat
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listObligations>>, TError> }
 /** @summary List Obligations */
 export function useListObligations<TData = Awaited<ReturnType<typeof listObligations>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listObligations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listObligations>>, TError> }
 /** @summary List Obligations */
 export function useListObligations<TData = Awaited<ReturnType<typeof listObligations>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listObligations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listObligations>>, TError> } {
 
   const queryOptions = getListObligationsQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listObligations>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1542,9 +1547,10 @@ export const findObligationPaymentCandidates = async (obligationId: string, opti
 
 
 export const getFindObligationPaymentCandidatesQueryKey = (obligationId: string,) => {
-    return [
+    const queryKey = [
     `/api/v1/house/obligations/${obligationId}/candidates`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof findObligationPaymentCandidates>>, HTTPValidationError>;
     }
 
 
@@ -1563,7 +1569,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: obligationId !== null && obligationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: obligationId !== null && obligationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError> }
 }
 
 export type FindObligationPaymentCandidatesQueryResult = NonNullable<Awaited<ReturnType<typeof findObligationPaymentCandidates>>>
@@ -1580,7 +1586,7 @@ export function useFindObligationPaymentCandidates<TData = Awaited<ReturnType<ty
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError> }
 /** @summary Find Obligation Payment Candidates */
 export function useFindObligationPaymentCandidates<TData = Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError = HTTPValidationError>(
  obligationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError, TData>> & Pick<
@@ -1591,21 +1597,21 @@ export function useFindObligationPaymentCandidates<TData = Awaited<ReturnType<ty
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError> }
 /** @summary Find Obligation Payment Candidates */
 export function useFindObligationPaymentCandidates<TData = Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError = HTTPValidationError>(
  obligationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError> }
 /** @summary Find Obligation Payment Candidates */
 export function useFindObligationPaymentCandidates<TData = Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError = HTTPValidationError>(
  obligationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError> } {
 
   const queryOptions = getFindObligationPaymentCandidatesQueryOptions(obligationId,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof findObligationPaymentCandidates>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

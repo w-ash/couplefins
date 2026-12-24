@@ -62,7 +62,7 @@ def _change(**overrides: Any) -> dict[str, Any]:
 async def _insert(session: AsyncSession, table: str, row: dict[str, Any]) -> None:
     cols = ", ".join(row)
     params = ", ".join(f":{c}" for c in row)
-    sql = f"INSERT INTO {table} ({cols}) VALUES ({params})"  # ruff: ignore[hardcoded-sql-expression] (test tables and columns)
+    sql = f"INSERT INTO {table} ({cols}) VALUES ({params})"  # ruff: ignore[suspicious-sql-string-construction] (test tables and columns)
     await session.execute(text(sql), row)
 
 

@@ -14,7 +14,7 @@
 # Keep this tag in step with `required-version` under [tool.uv] in
 # pyproject.toml. uv refuses a uv.lock whose schema is newer than it
 # understands, and a stale tag fails `uv sync --locked` here at deploy time.
-FROM ghcr.io/astral-sh/uv:0.13-python3.14-trixie-slim AS python-builder
+FROM ghcr.io/astral-sh/uv:0.14-python3.15-trixie-slim AS python-builder
 
 WORKDIR /app
 
@@ -31,14 +31,14 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # ---------------------------------------------------------------------------
 # Stage 2: Frontend bundle
 # ---------------------------------------------------------------------------
-FROM node:24-slim AS node-builder
+FROM node:26-slim AS node-builder
 
 WORKDIR /app/web
 
 # Pinned to web/package.json's `packageManager`. pnpm reads its settings
 # (build allowlist, peer rules) from pnpm-workspace.yaml, so it ships with the
 # manifest and lockfile.
-RUN npm install -g pnpm@12.26.0
+RUN npm install -g pnpm@12.30.1
 
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
@@ -53,7 +53,7 @@ RUN pnpm build
 # ---------------------------------------------------------------------------
 # Stage 3: Runtime
 # ---------------------------------------------------------------------------
-FROM python:3.14-slim-trixie AS runtime
+FROM python:3.15-slim-trixie AS runtime
 
 LABEL org.opencontainers.image.source="https://github.com/w-ash/couplefins" \
       org.opencontainers.image.description="Household finance tool for couples"

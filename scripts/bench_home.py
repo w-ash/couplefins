@@ -797,7 +797,7 @@ async def insert_seed(seed: Seed) -> dict[str, int]:
                     continue
                 columns = sorted({c for row in rows for c in row})
                 sql = (
-                    f"INSERT INTO {table} ({', '.join(columns)}) "  # ruff: ignore[hardcoded-sql-expression] (fixed table and column names)
+                    f"INSERT INTO {table} ({', '.join(columns)}) "  # ruff: ignore[suspicious-sql-string-construction] (fixed table and column names)
                     f"VALUES ({', '.join(f':{c}' for c in columns)})"
                 )
                 await conn.execute(

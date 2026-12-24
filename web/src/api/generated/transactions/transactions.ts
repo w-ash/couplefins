@@ -103,9 +103,10 @@ export const getTags = async ( options?: Parameters<typeof customFetch>[1]): Pro
 
 
 export const getGetTagsQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/tags`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getTags>>, unknown>;
     }
 
 
@@ -124,7 +125,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTags>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTags>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTags>>, TError> }
 }
 
 export type GetTagsQueryResult = NonNullable<Awaited<ReturnType<typeof getTags>>>
@@ -141,7 +142,7 @@ export function useGetTags<TData = Awaited<ReturnType<typeof getTags>>, TError =
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTags>>, TError> }
 /** @summary Get Tags */
 export function useGetTags<TData = Awaited<ReturnType<typeof getTags>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTags>>, TError, TData>> & Pick<
@@ -152,21 +153,21 @@ export function useGetTags<TData = Awaited<ReturnType<typeof getTags>>, TError =
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTags>>, TError> }
 /** @summary Get Tags */
 export function useGetTags<TData = Awaited<ReturnType<typeof getTags>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTags>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTags>>, TError> }
 /** @summary Get Tags */
 export function useGetTags<TData = Awaited<ReturnType<typeof getTags>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTags>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTags>>, TError> } {
 
   const queryOptions = getGetTagsQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTags>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -417,9 +418,10 @@ export const getTransactionEdits = async (transactionId: string, options?: Param
 
 
 export const getGetTransactionEditsQueryKey = (transactionId: string,) => {
-    return [
+    const queryKey = [
     `/api/v1/transactions/${transactionId}/edits`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getTransactionEdits>>, HTTPValidationError>;
     }
 
 
@@ -438,7 +440,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: transactionId !== null && transactionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTransactionEdits>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: transactionId !== null && transactionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTransactionEdits>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTransactionEdits>>, TError> }
 }
 
 export type GetTransactionEditsQueryResult = NonNullable<Awaited<ReturnType<typeof getTransactionEdits>>>
@@ -455,7 +457,7 @@ export function useGetTransactionEdits<TData = Awaited<ReturnType<typeof getTran
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTransactionEdits>>, TError> }
 /** @summary Get Transaction Edits */
 export function useGetTransactionEdits<TData = Awaited<ReturnType<typeof getTransactionEdits>>, TError = HTTPValidationError>(
  transactionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactionEdits>>, TError, TData>> & Pick<
@@ -466,21 +468,21 @@ export function useGetTransactionEdits<TData = Awaited<ReturnType<typeof getTran
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTransactionEdits>>, TError> }
 /** @summary Get Transaction Edits */
 export function useGetTransactionEdits<TData = Awaited<ReturnType<typeof getTransactionEdits>>, TError = HTTPValidationError>(
  transactionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactionEdits>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTransactionEdits>>, TError> }
 /** @summary Get Transaction Edits */
 export function useGetTransactionEdits<TData = Awaited<ReturnType<typeof getTransactionEdits>>, TError = HTTPValidationError>(
  transactionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTransactionEdits>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTransactionEdits>>, TError> } {
 
   const queryOptions = getGetTransactionEditsQueryOptions(transactionId,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTransactionEdits>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

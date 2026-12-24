@@ -24,7 +24,7 @@ Read these on demand — they are not preloaded:
 
 ## Core Principles (YOU MUST FOLLOW)
 
-- **Python 3.14+** — PEP 695 generics, PEP 604 unions, PEP 649 deferred annotations, `datetime.now(UTC)` for stamps, `household_date()` from `src/application/use_cases/_shared/household_clock.py` for the household's "today" (`HOUSEHOLD__TIME_ZONE`; never the UTC date), structlog not stdlib logging, `from __future__ import annotations` is banned
+- **Python 3.15+** — PEP 695 generics, PEP 604 unions, PEP 649 deferred annotations, `datetime.now(UTC)` for stamps, `household_date()` from `src/application/use_cases/_shared/household_clock.py` for the household's "today" (`HOUSEHOLD__TIME_ZONE`; never the UTC date), structlog not stdlib logging, `from __future__ import annotations` is banned
 - **Ruthlessly DRY** — no code duplication
 - **Immutable Domain** — pure transformations, no side effects in domain layer
 - **Batch-First** — design for collections, single items are degenerate cases
@@ -55,6 +55,9 @@ BROWSER=none pnpm dev                   # API (:8001) + Vite (:5174); Vite opens
 pnpm test                               # Vitest
 pnpm check                              # Biome lint + tsc + vite build
 pnpm generate                           # Orval codegen (refreshes OpenAPI first)
+
+# Dependencies
+pnpm deps                               # Newest Python and web packages within their ranges, and the newest Postgres 18 test container
 
 # Quality gate (run before committing; CI also runs pnpm check and pnpm test)
 uv run ruff check . --fix && uv run ruff format . && uv run basedpyright src/ && uv run vulture && uv run pytest

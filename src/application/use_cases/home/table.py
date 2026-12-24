@@ -350,7 +350,7 @@ class Column:
     grouped: bool = False
 
 
-def col(  # ruff: ignore[too-many-arguments] (a column has these parts)
+def col(  # ruff: ignore[too-many-parameters] (a column has these parts)
     key: str,
     label: str,
     kind: CellKind,

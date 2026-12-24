@@ -17,7 +17,7 @@ from src.domain.months import month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
-def build_settlement(  # ruff: ignore[too-many-arguments]
+def build_settlement(  # ruff: ignore[too-many-parameters]
     *,
     from_person_id: UUID,
     to_person_id: UUID,

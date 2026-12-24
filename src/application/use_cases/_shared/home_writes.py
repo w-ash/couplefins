@@ -168,7 +168,7 @@ class ChangeRecorder:
     def start(cls, ctx: WriteContext) -> ChangeRecorder:
         return cls(ctx=ctx, changes=[])
 
-    def record(  # ruff: ignore[too-many-arguments] (one change has these parts)
+    def record(  # ruff: ignore[too-many-parameters] (one change has these parts)
         self,
         kind: str,
         record_id: UUID,

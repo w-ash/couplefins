@@ -116,9 +116,10 @@ export const getOwnToken = async ( options?: Parameters<typeof customFetch>[1]):
 
 
 export const getGetOwnTokenQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/ext/v1/token`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getOwnToken>>, ErrorResponse>;
     }
 
 
@@ -137,7 +138,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOwnToken>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOwnToken>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOwnToken>>, TError> }
 }
 
 export type GetOwnTokenQueryResult = NonNullable<Awaited<ReturnType<typeof getOwnToken>>>
@@ -157,7 +158,7 @@ export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, 
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOwnToken>>, TError> }
 /**
  * The calling token's name, role, scopes, and expiry, so a job can check itself.
  * @summary Get Own Token
@@ -171,7 +172,7 @@ export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, 
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOwnToken>>, TError> }
 /**
  * The calling token's name, role, scopes, and expiry, so a job can check itself.
  * @summary Get Own Token
@@ -179,7 +180,7 @@ export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, 
 export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnToken>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOwnToken>>, TError> }
 /**
  * The calling token's name, role, scopes, and expiry, so a job can check itself.
  * @summary Get Own Token
@@ -187,11 +188,11 @@ export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, 
 export function useGetOwnToken<TData = Awaited<ReturnType<typeof getOwnToken>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOwnToken>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOwnToken>>, TError> } {
 
   const queryOptions = getGetOwnTokenQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOwnToken>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -229,9 +230,10 @@ export const getHomeVersion = async ( options?: Parameters<typeof customFetch>[1
 
 
 export const getGetHomeVersionQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/ext/v1/home/version`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getHomeVersion>>, ErrorResponse>;
     }
 
 
@@ -250,7 +252,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHomeVersion>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHomeVersion>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeVersion>>, TError> }
 }
 
 export type GetHomeVersionQueryResult = NonNullable<Awaited<ReturnType<typeof getHomeVersion>>>
@@ -270,7 +272,7 @@ export function useGetHomeVersion<TData = Awaited<ReturnType<typeof getHomeVersi
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeVersion>>, TError> }
 /**
  * The newest change's id, from memory: no database query once loaded.
  * @summary Get Home Version
@@ -284,7 +286,7 @@ export function useGetHomeVersion<TData = Awaited<ReturnType<typeof getHomeVersi
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeVersion>>, TError> }
 /**
  * The newest change's id, from memory: no database query once loaded.
  * @summary Get Home Version
@@ -292,7 +294,7 @@ export function useGetHomeVersion<TData = Awaited<ReturnType<typeof getHomeVersi
 export function useGetHomeVersion<TData = Awaited<ReturnType<typeof getHomeVersion>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeVersion>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeVersion>>, TError> }
 /**
  * The newest change's id, from memory: no database query once loaded.
  * @summary Get Home Version
@@ -300,11 +302,11 @@ export function useGetHomeVersion<TData = Awaited<ReturnType<typeof getHomeVersi
 export function useGetHomeVersion<TData = Awaited<ReturnType<typeof getHomeVersion>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeVersion>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeVersion>>, TError> } {
 
   const queryOptions = getGetHomeVersionQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeVersion>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -343,9 +345,10 @@ export const getHomeExport = async ( options?: Parameters<typeof customFetch>[1]
 
 
 export const getGetHomeExportQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/ext/v1/home/export`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getHomeExport>>, ErrorResponse>;
     }
 
 
@@ -364,7 +367,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHomeExport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHomeExport>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeExport>>, TError> }
 }
 
 export type GetHomeExportQueryResult = NonNullable<Awaited<ReturnType<typeof getHomeExport>>>
@@ -385,7 +388,7 @@ export function useGetHomeExport<TData = Awaited<ReturnType<typeof getHomeExport
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeExport>>, TError> }
 /**
  * Every current record, each item with its dates, and the changes apart. It holds
  * both people's captures and the whole change log: an agent cannot read it.
@@ -400,7 +403,7 @@ export function useGetHomeExport<TData = Awaited<ReturnType<typeof getHomeExport
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeExport>>, TError> }
 /**
  * Every current record, each item with its dates, and the changes apart. It holds
  * both people's captures and the whole change log: an agent cannot read it.
@@ -409,7 +412,7 @@ export function useGetHomeExport<TData = Awaited<ReturnType<typeof getHomeExport
 export function useGetHomeExport<TData = Awaited<ReturnType<typeof getHomeExport>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeExport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeExport>>, TError> }
 /**
  * Every current record, each item with its dates, and the changes apart. It holds
  * both people's captures and the whole change log: an agent cannot read it.
@@ -418,11 +421,11 @@ export function useGetHomeExport<TData = Awaited<ReturnType<typeof getHomeExport
 export function useGetHomeExport<TData = Awaited<ReturnType<typeof getHomeExport>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeExport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeExport>>, TError> } {
 
   const queryOptions = getGetHomeExportQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeExport>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -460,9 +463,10 @@ export const getMoneyMeta = async ( options?: Parameters<typeof customFetch>[1])
 
 
 export const getGetMoneyMetaQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/ext/v1/money/meta`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getMoneyMeta>>, ErrorResponse>;
     }
 
 
@@ -481,7 +485,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMoneyMeta>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMoneyMeta>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyMeta>>, TError> }
 }
 
 export type GetMoneyMetaQueryResult = NonNullable<Awaited<ReturnType<typeof getMoneyMeta>>>
@@ -501,7 +505,7 @@ export function useGetMoneyMeta<TData = Awaited<ReturnType<typeof getMoneyMeta>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyMeta>>, TError> }
 /**
  * The API and app versions, the couple, and every account.
  * @summary Get Money Meta
@@ -515,7 +519,7 @@ export function useGetMoneyMeta<TData = Awaited<ReturnType<typeof getMoneyMeta>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyMeta>>, TError> }
 /**
  * The API and app versions, the couple, and every account.
  * @summary Get Money Meta
@@ -523,7 +527,7 @@ export function useGetMoneyMeta<TData = Awaited<ReturnType<typeof getMoneyMeta>>
 export function useGetMoneyMeta<TData = Awaited<ReturnType<typeof getMoneyMeta>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMoneyMeta>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyMeta>>, TError> }
 /**
  * The API and app versions, the couple, and every account.
  * @summary Get Money Meta
@@ -531,11 +535,11 @@ export function useGetMoneyMeta<TData = Awaited<ReturnType<typeof getMoneyMeta>>
 export function useGetMoneyMeta<TData = Awaited<ReturnType<typeof getMoneyMeta>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMoneyMeta>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyMeta>>, TError> } {
 
   const queryOptions = getGetMoneyMetaQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyMeta>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -588,9 +592,10 @@ export const getMoneyTransactions = async (params: GetMoneyTransactionsParams, o
 
 
 export const getGetMoneyTransactionsQueryKey = (params?: GetMoneyTransactionsParams,) => {
-    return [
+    const queryKey = [
     `/api/ext/v1/money/transactions`, ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getMoneyTransactions>>, ErrorResponse>;
     }
 
 
@@ -609,7 +614,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMoneyTransactions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMoneyTransactions>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyTransactions>>, TError> }
 }
 
 export type GetMoneyTransactionsQueryResult = NonNullable<Awaited<ReturnType<typeof getMoneyTransactions>>>
@@ -629,7 +634,7 @@ export function useGetMoneyTransactions<TData = Awaited<ReturnType<typeof getMon
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyTransactions>>, TError> }
 /**
  * Every row from `from` to `to`, both included, at most 366 days.
  * @summary Get Money Transactions
@@ -643,7 +648,7 @@ export function useGetMoneyTransactions<TData = Awaited<ReturnType<typeof getMon
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyTransactions>>, TError> }
 /**
  * Every row from `from` to `to`, both included, at most 366 days.
  * @summary Get Money Transactions
@@ -651,7 +656,7 @@ export function useGetMoneyTransactions<TData = Awaited<ReturnType<typeof getMon
 export function useGetMoneyTransactions<TData = Awaited<ReturnType<typeof getMoneyTransactions>>, TError = ErrorResponse>(
  params: GetMoneyTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMoneyTransactions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyTransactions>>, TError> }
 /**
  * Every row from `from` to `to`, both included, at most 366 days.
  * @summary Get Money Transactions
@@ -659,11 +664,11 @@ export function useGetMoneyTransactions<TData = Awaited<ReturnType<typeof getMon
 export function useGetMoneyTransactions<TData = Awaited<ReturnType<typeof getMoneyTransactions>>, TError = ErrorResponse>(
  params: GetMoneyTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMoneyTransactions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyTransactions>>, TError> } {
 
   const queryOptions = getGetMoneyTransactionsQueryOptions(params,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyTransactions>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -708,9 +713,10 @@ export const getMoneySettlements = async (params: GetMoneySettlementsParams, opt
 
 
 export const getGetMoneySettlementsQueryKey = (params?: GetMoneySettlementsParams,) => {
-    return [
+    const queryKey = [
     `/api/ext/v1/money/settlements`, ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getMoneySettlements>>, ErrorResponse>;
     }
 
 
@@ -729,7 +735,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMoneySettlements>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMoneySettlements>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneySettlements>>, TError> }
 }
 
 export type GetMoneySettlementsQueryResult = NonNullable<Awaited<ReturnType<typeof getMoneySettlements>>>
@@ -749,7 +755,7 @@ export function useGetMoneySettlements<TData = Awaited<ReturnType<typeof getMone
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneySettlements>>, TError> }
 /**
  * The settlements with a portion in the year, as Settle Up lists them.
  * @summary Get Money Settlements
@@ -763,7 +769,7 @@ export function useGetMoneySettlements<TData = Awaited<ReturnType<typeof getMone
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneySettlements>>, TError> }
 /**
  * The settlements with a portion in the year, as Settle Up lists them.
  * @summary Get Money Settlements
@@ -771,7 +777,7 @@ export function useGetMoneySettlements<TData = Awaited<ReturnType<typeof getMone
 export function useGetMoneySettlements<TData = Awaited<ReturnType<typeof getMoneySettlements>>, TError = ErrorResponse>(
  params: GetMoneySettlementsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMoneySettlements>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneySettlements>>, TError> }
 /**
  * The settlements with a portion in the year, as Settle Up lists them.
  * @summary Get Money Settlements
@@ -779,11 +785,11 @@ export function useGetMoneySettlements<TData = Awaited<ReturnType<typeof getMone
 export function useGetMoneySettlements<TData = Awaited<ReturnType<typeof getMoneySettlements>>, TError = ErrorResponse>(
  params: GetMoneySettlementsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMoneySettlements>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneySettlements>>, TError> } {
 
   const queryOptions = getGetMoneySettlementsQueryOptions(params,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneySettlements>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -828,9 +834,10 @@ export const getMoneyBalances = async (params: GetMoneyBalancesParams, options?:
 
 
 export const getGetMoneyBalancesQueryKey = (params?: GetMoneyBalancesParams,) => {
-    return [
+    const queryKey = [
     `/api/ext/v1/money/balances`, ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getMoneyBalances>>, ErrorResponse>;
     }
 
 
@@ -849,7 +856,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMoneyBalances>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMoneyBalances>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyBalances>>, TError> }
 }
 
 export type GetMoneyBalancesQueryResult = NonNullable<Awaited<ReturnType<typeof getMoneyBalances>>>
@@ -869,7 +876,7 @@ export function useGetMoneyBalances<TData = Awaited<ReturnType<typeof getMoneyBa
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyBalances>>, TError> }
 /**
  * The year's months and total, direction-resolved as Settle Up shows them.
  * @summary Get Money Balances
@@ -883,7 +890,7 @@ export function useGetMoneyBalances<TData = Awaited<ReturnType<typeof getMoneyBa
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyBalances>>, TError> }
 /**
  * The year's months and total, direction-resolved as Settle Up shows them.
  * @summary Get Money Balances
@@ -891,7 +898,7 @@ export function useGetMoneyBalances<TData = Awaited<ReturnType<typeof getMoneyBa
 export function useGetMoneyBalances<TData = Awaited<ReturnType<typeof getMoneyBalances>>, TError = ErrorResponse>(
  params: GetMoneyBalancesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMoneyBalances>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyBalances>>, TError> }
 /**
  * The year's months and total, direction-resolved as Settle Up shows them.
  * @summary Get Money Balances
@@ -899,11 +906,11 @@ export function useGetMoneyBalances<TData = Awaited<ReturnType<typeof getMoneyBa
 export function useGetMoneyBalances<TData = Awaited<ReturnType<typeof getMoneyBalances>>, TError = ErrorResponse>(
  params: GetMoneyBalancesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMoneyBalances>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyBalances>>, TError> } {
 
   const queryOptions = getGetMoneyBalancesQueryOptions(params,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMoneyBalances>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1024,9 +1031,10 @@ export const getNotices = async (params?: GetNoticesParams, options?: Parameters
 
 
 export const getGetNoticesQueryKey = (params?: GetNoticesParams,) => {
-    return [
+    const queryKey = [
     `/api/ext/v1/notices`, ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getNotices>>, ErrorResponse>;
     }
 
 
@@ -1045,7 +1053,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNotices>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNotices>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNotices>>, TError> }
 }
 
 export type GetNoticesQueryResult = NonNullable<Awaited<ReturnType<typeof getNotices>>>
@@ -1066,7 +1074,7 @@ export function useGetNotices<TData = Awaited<ReturnType<typeof getNotices>>, TE
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNotices>>, TError> }
 /**
  * One notice per person for the day: what changed and what needs them, and their
  * phone list.
@@ -1081,7 +1089,7 @@ export function useGetNotices<TData = Awaited<ReturnType<typeof getNotices>>, TE
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNotices>>, TError> }
 /**
  * One notice per person for the day: what changed and what needs them, and their
  * phone list.
@@ -1090,7 +1098,7 @@ export function useGetNotices<TData = Awaited<ReturnType<typeof getNotices>>, TE
 export function useGetNotices<TData = Awaited<ReturnType<typeof getNotices>>, TError = ErrorResponse>(
  params?: GetNoticesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNotices>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNotices>>, TError> }
 /**
  * One notice per person for the day: what changed and what needs them, and their
  * phone list.
@@ -1099,11 +1107,11 @@ export function useGetNotices<TData = Awaited<ReturnType<typeof getNotices>>, TE
 export function useGetNotices<TData = Awaited<ReturnType<typeof getNotices>>, TError = ErrorResponse>(
  params?: GetNoticesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNotices>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNotices>>, TError> } {
 
   const queryOptions = getGetNoticesQueryOptions(params,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNotices>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1368,9 +1376,10 @@ export const getHomeOpenItems = async ( options?: Parameters<typeof customFetch>
 
 
 export const getGetHomeOpenItemsQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/ext/v1/home/open-items`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getHomeOpenItems>>, ErrorResponse>;
     }
 
 
@@ -1389,7 +1398,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHomeOpenItems>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHomeOpenItems>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeOpenItems>>, TError> }
 }
 
 export type GetHomeOpenItemsQueryResult = NonNullable<Awaited<ReturnType<typeof getHomeOpenItems>>>
@@ -1409,7 +1418,7 @@ export function useGetHomeOpenItems<TData = Awaited<ReturnType<typeof getHomeOpe
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeOpenItems>>, TError> }
 /**
  * Open items with what would show progress, for the morning check.
  * @summary Get Home Open Items
@@ -1423,7 +1432,7 @@ export function useGetHomeOpenItems<TData = Awaited<ReturnType<typeof getHomeOpe
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeOpenItems>>, TError> }
 /**
  * Open items with what would show progress, for the morning check.
  * @summary Get Home Open Items
@@ -1431,7 +1440,7 @@ export function useGetHomeOpenItems<TData = Awaited<ReturnType<typeof getHomeOpe
 export function useGetHomeOpenItems<TData = Awaited<ReturnType<typeof getHomeOpenItems>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeOpenItems>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeOpenItems>>, TError> }
 /**
  * Open items with what would show progress, for the morning check.
  * @summary Get Home Open Items
@@ -1439,11 +1448,11 @@ export function useGetHomeOpenItems<TData = Awaited<ReturnType<typeof getHomeOpe
 export function useGetHomeOpenItems<TData = Awaited<ReturnType<typeof getHomeOpenItems>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeOpenItems>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeOpenItems>>, TError> } {
 
   const queryOptions = getGetHomeOpenItemsQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeOpenItems>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
