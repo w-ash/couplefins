@@ -231,6 +231,7 @@ pnpm --prefix web check && pnpm --prefix web test
 | v1.20.5 | Take back a batch — `undo_batch` takes back a whole agent batch exactly, or names what changed and writes nothing ([spec](v1.20.x.md)) | Completed (2026-12-20) | M |
 | v1.20.6 | Delete what never should have been there — `delete_item` erases an item, everything under it, and their history when an owner asks; a change of mind stays a drop ([spec](v1.20.x.md)) | Completed (2026-12-21) | S |
 | v1.20.7 | The two of you in a fixed order — a profile change no longer swaps the two people on any page or Settle Up's columns ([spec](v1.20.x.md)) | Completed (2026-12-21) | S |
+| v1.20.8 | Current runtimes — Python 3.15, Node 26, and the newest stable libraries; one command updates the packages and the test database together ([spec](v1.20.x.md)) | Completed (2026-12-24) | S |
 | v1.20.10 | Wrap-up cleanup — the code noun `capture` follows the page word Inbox in the tables, the code, both APIs, the agent tools, the export, and the daily notice; the test database guard checks the name; the review list measured; Undo shown only where it applies; the suite passes locally; open test work settled; placeholder connection strings in tests; no compatibility leftovers (old session tokens, the import, held changes, retired roles), precise names, one piece for each job, money pages that compute nothing, and no dead routes ([spec](v1.20.x.md)) | Not Started | L |
 
 ## Infrastructure Readiness

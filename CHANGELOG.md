@@ -10,6 +10,12 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.20.8] - 2026-12-24
+
+### Changed
+
+- Run on Python 3.15, with the web app built on Node 26 and every library at its newest stable version except jsdom, a test tool held one release back. No page, route, or agent tool changes.
+
 ## [1.20.7] - 2026-12-21
 
 ### Fixed
