@@ -6,10 +6,10 @@ import re
 from argon2 import PasswordHasher
 import pytest
 
-from src.application.use_cases import categories
 from src.application.use_cases._shared import household_clock
 from src.config.settings import get_settings
 from src.infrastructure.auth import password
+from tests.fixtures.taxonomy import committed_taxonomy
 
 # Tests log in many times; a test of the login limit lowers these itself.
 os.environ.setdefault("AUTH__LOGIN_ATTEMPTS_PER_NAME", "100000")
@@ -43,18 +43,9 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 
 @pytest.fixture(autouse=True)
-def seed_from_the_committed_fixture(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Seed the taxonomy every environment has, never a laptop's own.
-
-    `data/category_groups.json` is gitignored and present only on the
-    couple's machines, where it takes precedence. Left alone, the suite would
-    assert against one taxonomy locally and another in CI.
-    """
-    monkeypatch.setattr(
-        categories,
-        "LOCAL_FIXTURE_PATH",
-        categories.LOCAL_FIXTURE_PATH.with_name("absent.json"),
-    )
+def seed_from_the_committed_fixture() -> Generator[None]:
+    with committed_taxonomy():
+        yield
 
 
 @pytest.fixture

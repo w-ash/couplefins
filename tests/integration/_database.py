@@ -16,6 +16,7 @@ from src.application.use_cases.categories import seed_category_groups
 from src.application.use_cases.settlement_merchants import seed_settlement_merchants
 from src.infrastructure.persistence.database.db_connection import dispose_engine
 from src.infrastructure.persistence.models import Base
+from tests.fixtures.taxonomy import committed_taxonomy
 
 EMPTY_ALL = text("SELECT test_support.empty_all()")
 PUT_SEEDS = text("SELECT test_support.put_seeds()")
@@ -56,7 +57,8 @@ def worker_database(url: str) -> Generator[str]:
 
 
 async def _seed() -> None:
-    await execute_use_case(seed_category_groups)
+    with committed_taxonomy():
+        await execute_use_case(seed_category_groups)
     await execute_use_case(seed_settlement_merchants)
     await dispose_engine()
 
