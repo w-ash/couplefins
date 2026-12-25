@@ -10,6 +10,16 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.20.9] - 2026-12-25
+
+### Fixed
+
+- Confirm in chat works again. The change was saved, but its card offered Confirm again beside "Maximum call stack size exceeded", and the chat then sent nothing more. The card now reads Updated once the server has saved the change, and the chat goes on.
+- A card says "Not known if this was saved" when you stop a confirm, or the connection or the server fails, before there is an answer. A stopped confirm read Updated whether or not it was saved.
+- A card reads Cancelled only once the server has cancelled the change; when that fails, it offers Confirm and Cancel again.
+- Chat says when it cannot reach the server, in place of a spinner that never ended.
+- Confirming a change that has expired says so, not "An internal error occurred".
+
 ## [1.20.8] - 2026-12-24
 
 ### Changed

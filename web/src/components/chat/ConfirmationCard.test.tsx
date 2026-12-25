@@ -48,10 +48,13 @@ describe("ConfirmationCard", () => {
     expect(onCancel).toHaveBeenCalledWith("abc-123");
   });
 
-  it("disables buttons in loading state", () => {
-    render(<ConfirmationCard {...BASE_PROPS} state="loading" />);
-    expect(screen.getByRole("button", { name: /confirm/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  it.each([
+    ["confirming", "Confirming...", "Cancel"],
+    ["cancelling", "Confirm", "Cancelling..."],
+  ] as const)("disables both buttons while %s", (state, confirm, cancel) => {
+    render(<ConfirmationCard {...BASE_PROPS} state={state} />);
+    expect(screen.getByRole("button", { name: confirm })).toBeDisabled();
+    expect(screen.getByRole("button", { name: cancel })).toBeDisabled();
   });
 
   it("shows Updated label in confirmed state", () => {

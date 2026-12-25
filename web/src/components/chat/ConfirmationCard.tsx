@@ -1,4 +1,4 @@
-import { Check, X } from "lucide-react";
+import { Check, CircleHelp, type LucideIcon, X } from "lucide-react";
 import { Button } from "@/components/Button";
 import { chatCardClass } from "@/components/chat/CodeExecutionCard";
 import { GenericToolResultCard } from "@/components/chat/ToolResultCard";
@@ -141,6 +141,33 @@ function DetailDisplay({
 
 // --- Main component ---
 
+/** How a card with no buttons left reads. */
+const SETTLED: Partial<
+  Record<
+    ConfirmationState,
+    { icon: LucideIcon; words: string; className: string; done: boolean }
+  >
+> = {
+  confirmed: {
+    icon: Check,
+    words: "Updated",
+    className: "text-positive",
+    done: true,
+  },
+  cancelled: {
+    icon: X,
+    words: "Cancelled",
+    className: "text-muted-foreground",
+    done: true,
+  },
+  unknown: {
+    icon: CircleHelp,
+    words: "Not known if this was saved. Check before you ask again.",
+    className: "text-warning-muted-foreground",
+    done: false,
+  },
+};
+
 export function ConfirmationCard({
   actionId,
   description,
@@ -150,42 +177,32 @@ export function ConfirmationCard({
   onConfirm,
   onCancel,
 }: ConfirmationCardProps) {
+  const settled = SETTLED[state];
   const isPending = state === "pending";
-  const isLoading = state === "loading";
-  const isResolved = state === "confirmed" || state === "cancelled";
 
   return (
-    <div className={cn(chatCardClass, isResolved && "opacity-75")}>
+    <div className={cn(chatCardClass, settled?.done && "opacity-75")}>
       <p className="mb-2 text-xs font-medium text-foreground">{description}</p>
 
       <DetailDisplay toolName={toolName} details={details} />
 
       <div className="mt-3 flex items-center gap-2">
-        {isResolved ? (
+        {settled ? (
           <span
             className={cn(
               "inline-flex items-center gap-1 text-xs font-medium",
-              state === "confirmed" ? "text-positive" : "text-muted-foreground",
+              settled.className,
             )}
           >
-            {state === "confirmed" ? (
-              <>
-                <Check className="size-3.5" />
-                Updated
-              </>
-            ) : (
-              <>
-                <X className="size-3.5" />
-                Cancelled
-              </>
-            )}
+            <settled.icon className="size-3.5 shrink-0" aria-hidden />
+            {settled.words}
           </span>
         ) : (
           <>
             <Button
               variant="primary"
               size="sm"
-              loading={isLoading}
+              loading={state === "confirming"}
               loadingText="Confirming..."
               disabled={!isPending}
               onClick={() => onConfirm(actionId)}
@@ -195,7 +212,9 @@ export function ConfirmationCard({
             <Button
               variant="secondary"
               size="sm"
-              disabled={isLoading || !isPending}
+              loading={state === "cancelling"}
+              loadingText="Cancelling..."
+              disabled={!isPending}
               onClick={() => onCancel(actionId)}
             >
               Cancel

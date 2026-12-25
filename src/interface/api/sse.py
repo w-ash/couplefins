@@ -19,7 +19,7 @@ from src.application.chat.events import (
     ToolStartEvent,
 )
 from src.application.chat.registry import REGISTRY
-from src.domain.exceptions import ActionExpiredError, ResponseTruncatedError
+from src.domain.exceptions import ResponseTruncatedError
 from src.interface.api.error_handling import DOMAIN_ERROR_CODES
 
 logger = get_logger()
@@ -47,7 +47,6 @@ _TOOL_KINDS: dict[str, str] = {spec.name: spec.kind for spec in REGISTRY}
 
 _ERROR_CODES: dict[type[BaseException], str] = {
     **DOMAIN_ERROR_CODES,
-    ActionExpiredError: "ACTION_EXPIRED",
     ResponseTruncatedError: "RESPONSE_TRUNCATED",
 }
 

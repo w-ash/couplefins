@@ -9,7 +9,15 @@ import { localISODate } from "@/lib/format";
 
 const TERMINAL_TYPES = new Set(["done", "error"]);
 
+/**
+ * How the server took a request: `accepted`, and any confirmation in it is carried out;
+ * `refused`, and nothing changed; or `unknown`, with no answer or a server failure.
+ */
+export type Answer = "accepted" | "refused" | "unknown";
+
 export interface ChatSSECallbacks {
+  /** Runs once per request, before the reply streams. */
+  onAnswer?: (answer: Answer) => void;
   onToken: (text: string) => void;
   onToolStart: (name: string, id: string, kind: ToolKind) => void;
   onToolResult: (id: string, summary: unknown, isError: boolean) => void;
@@ -126,7 +134,10 @@ export interface ConfirmationPayload {
   approved: boolean;
 }
 
-/** Posts the conversation and streams the reply into `callbacks`. Optional fields left out are not sent. */
+/**
+ * Posts the conversation and streams the reply into `callbacks`; every failure goes to
+ * them too, and an abort is no failure. Optional fields left out are not sent.
+ */
 export async function sendChatMessage({
   messages,
   callbacks,
@@ -142,20 +153,33 @@ export async function sendChatMessage({
   effort?: string;
   page?: string;
 }): Promise<void> {
-  const response = await fetch("/api/v1/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      messages,
-      client_date: localISODate(),
-      confirmation,
-      effort,
-      page,
-    }),
-    signal,
-  });
+  let response: Response;
+  try {
+    response = await fetch("/api/v1/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages,
+        client_date: localISODate(),
+        confirmation,
+        effort,
+        page,
+      }),
+      signal,
+    });
+  } catch {
+    callbacks.onAnswer?.("unknown");
+    if (!signal.aborted) {
+      callbacks.onError(
+        "NETWORK_ERROR",
+        "Could not reach the server. Check your connection.",
+      );
+    }
+    return;
+  }
 
   if (!response.ok) {
+    callbacks.onAnswer?.(response.status < 500 ? "refused" : "unknown");
     const error = await apiError(
       response,
       "REQUEST_FAILED",
@@ -164,6 +188,7 @@ export async function sendChatMessage({
     callbacks.onError(error.code, error.message);
     return;
   }
+  callbacks.onAnswer?.("accepted");
 
   try {
     const { completed } = await readSSEStream(

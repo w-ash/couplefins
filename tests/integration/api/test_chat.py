@@ -685,6 +685,17 @@ async def test_finalize_period_propose_confirm_flow(
             auth=couple.alice,
         )
         assert resp.status_code == 200
+        # A second confirm of it is refused in words.
+        again = await client.post(
+            "/api/v1/chat",
+            json={
+                "messages": [{"role": "user", "content": "Lock March please"}],
+                "confirmation": {"action_id": action_id, "approved": True},
+            },
+            auth=couple.alice,
+        )
+        assert again.status_code == 410
+        assert again.json()["error"]["code"] == "ACTION_EXPIRED"
     finally:
         _clear_llm_override(client)
 

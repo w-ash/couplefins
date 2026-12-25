@@ -29,8 +29,17 @@ export interface ChatMessage {
   codeExecutions?: CodeExecution[];
 }
 
+/**
+ * Where a proposed change stands: waiting for the person, being sent, or settled.
+ * `unknown` is a confirm with no answer, which the server may have saved.
+ */
 export type ConfirmationState =
-  "pending" | "loading" | "confirmed" | "cancelled";
+  | "pending"
+  | "confirming"
+  | "cancelling"
+  | "confirmed"
+  | "cancelled"
+  | "unknown";
 
 interface ChatState {
   messages: ChatMessage[];

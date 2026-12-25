@@ -182,6 +182,16 @@ The confirmation flow uses an optional `confirmation` field on `ChatRequest`:
 
 When present, the backend intercepts the confirmation before the Claude loop, executes (or cancels) the pending action, injects the result into the conversation, and streams Claude's acknowledgment.
 
+The write is saved before the response starts, so the response's status settles the card (`onAnswer` in `web/src/api/chat-sse.ts`), whatever the reply after it does:
+
+| Answer | Confirm | Cancel |
+|---|---|---|
+| 2xx | Updated | Cancelled |
+| 4xx: nothing changed | the buttons again, with the reason in the chat | the buttons again |
+| 5xx, no connection, or stopped before an answer | "Not known if this was saved" | the buttons again |
+
+A confirmed action leaves the store before its write runs, so a second confirm of it, or one after 5 minutes, answers 410 `ACTION_EXPIRED`.
+
 ---
 
 ## System Prompt Structure

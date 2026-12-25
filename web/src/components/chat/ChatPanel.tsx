@@ -1,14 +1,18 @@
 import { MessageSquarePlus, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router";
-import type { ChatSSECallbacks, ConfirmationPayload } from "@/api/chat-sse";
+import type {
+  Answer,
+  ChatSSECallbacks,
+  ConfirmationPayload,
+} from "@/api/chat-sse";
 import { sendChatMessage } from "@/api/chat-sse";
 import { Button } from "@/components/Button";
 import { IconButton } from "@/components/IconButton";
 import { InlineError } from "@/components/InlineError";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useKeyboardShortcut } from "@/hooks/useKeyboardShortcut";
-import { useChatStore } from "@/lib/chat";
+import { type ConfirmationState, useChatStore } from "@/lib/chat";
 import { EFFORT_API_VALUES, EFFORT_OPTIONS } from "@/lib/effort";
 import { SETTINGS_ROUTE, TIERS } from "@/lib/navigation";
 import { ChatInput } from "./ChatInput";
@@ -57,8 +61,24 @@ function buildApiMessages() {
     .map((m) => ({ role: m.role, content: m.content }));
 }
 
-function buildCallbacks(assistantId: string): ChatSSECallbacks {
+/** Where the server's answer leaves a card. A cancel with no answer changed nothing, so it is offered again. */
+function stateAfter(answer: Answer, approved: boolean): ConfirmationState {
+  if (answer === "accepted") return approved ? "confirmed" : "cancelled";
+  return answer === "unknown" && approved ? "unknown" : "pending";
+}
+
+function buildCallbacks(
+  assistantId: string,
+  confirmation?: ConfirmationPayload,
+): ChatSSECallbacks {
   return {
+    onAnswer: (answer) => {
+      if (!confirmation) return;
+      const { action_id, approved } = confirmation;
+      useChatStore
+        .getState()
+        .setConfirmationState(action_id, stateAfter(answer, approved));
+    },
     onToken: (t) => useChatStore.getState().appendToken(assistantId, t),
     onToolStart: (name, id, kind) =>
       useChatStore.getState().addToolCall(assistantId, id, name, kind),
@@ -86,9 +106,9 @@ function startStream(
   const controller = new AbortController();
   useChatStore.getState().setAbortController(controller);
 
-  sendChatMessage({
+  void sendChatMessage({
     messages: buildApiMessages(),
-    callbacks: buildCallbacks(assistantId),
+    callbacks: buildCallbacks(assistantId, confirmation),
     signal: controller.signal,
     confirmation,
     effort: EFFORT_API_VALUES[useChatStore.getState().effort],
@@ -141,42 +161,29 @@ export function ChatPanel({ fullScreen = false }: { fullScreen?: boolean }) {
     setLimitError(null);
   }, []);
 
-  const handleConfirm = useCallback(
-    (actionId: string) => {
+  const settle = useCallback(
+    (actionId: string, approved: boolean) => {
       const store = useChatStore.getState();
       if (store.isStreaming) return;
 
-      store.setConfirmationState(actionId, "loading");
-      const assistantId = store.startAssistantMessage();
-
-      // Subscribe before starting stream to avoid race condition
-      const unsubscribe = useChatStore.subscribe((state) => {
-        if (!state.isStreaming) {
-          const msg = state.messages.find((m) => m.id === assistantId);
-          if (msg && !msg.error) {
-            useChatStore.getState().setConfirmationState(actionId, "confirmed");
-          } else if (msg?.error) {
-            useChatStore.getState().setConfirmationState(actionId, "pending");
-          }
-          unsubscribe();
-        }
+      store.setConfirmationState(
+        actionId,
+        approved ? "confirming" : "cancelling",
+      );
+      startStream(store.startAssistantMessage(), page, {
+        action_id: actionId,
+        approved,
       });
-
-      startStream(assistantId, page, { action_id: actionId, approved: true });
     },
     [page],
   );
-
+  const handleConfirm = useCallback(
+    (actionId: string) => settle(actionId, true),
+    [settle],
+  );
   const handleCancel = useCallback(
-    (actionId: string) => {
-      const store = useChatStore.getState();
-      if (store.isStreaming) return;
-
-      store.setConfirmationState(actionId, "cancelled");
-      const assistantId = store.startAssistantMessage();
-      startStream(assistantId, page, { action_id: actionId, approved: false });
-    },
-    [page],
+    (actionId: string) => settle(actionId, false),
+    [settle],
   );
 
   const handleStop = useCallback(() => {

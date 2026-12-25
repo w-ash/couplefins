@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from structlog.stdlib import get_logger
 
 from src.domain.exceptions import (
+    ActionExpiredError,
     AuthenticationError,
     ChatUnavailableError,
     DomainError,
@@ -36,6 +37,7 @@ _DOMAIN_ERROR_MAP: dict[type[DomainError], tuple[int, str]] = {
     IncorrectPasswordError: (403, "INCORRECT_PASSWORD"),
     RateLimitExceededError: (429, "RATE_LIMIT_EXCEEDED"),
     ChatUnavailableError: (503, "CHAT_UNAVAILABLE"),
+    ActionExpiredError: (410, "ACTION_EXPIRED"),
     ToolExecutionError: (500, "TOOL_EXECUTION_ERROR"),
     MaxRoundsExceededError: (400, "MAX_ROUNDS_EXCEEDED"),
     LoopError: (422, "LOOP"),
