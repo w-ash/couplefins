@@ -10,6 +10,12 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.20.10] - 2026-12-26
+
+### Added
+
+- `end_blocker`, an agent tool that ends the blocker between two items, so that one no longer waits on the other. It takes the same why, source, label, and default dry run as `add_blocker`. The item's history shows the end, and Undo on the review page brings the blocker back. A blocker on the project above an item ends on that project; the reply says `ended` false when there was none on the item itself.
+
 ## [1.20.9] - 2026-12-25
 
 ### Fixed
