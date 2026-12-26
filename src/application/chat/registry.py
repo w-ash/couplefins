@@ -671,6 +671,7 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
         (
             "add_blocker",
             "end_blocker",
+            "end_item_blocker",
             "set_date",
             "add_item_place",
             "end_item_place",

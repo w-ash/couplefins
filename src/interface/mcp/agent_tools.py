@@ -67,7 +67,7 @@ from src.application.use_cases.home.agent_writes import (
     agent_undo_batch,
     agent_update_item,
 )
-from src.application.use_cases.home.blockers import add_blocker
+from src.application.use_cases.home.blockers import add_blocker, end_item_blocker
 from src.application.use_cases.home.first_view import open_captures
 from src.application.use_cases.home.notices import NewItem, file_capture
 from src.application.use_cases.home.reads import item_link, list_phases
@@ -733,6 +733,23 @@ async def _blocker(
     return {"dry_run": False, "linked": True, **await _links(False, item_id)}
 
 
+async def _end_blocker(
+    args: BlockerArgs, principal: ServicePrincipal, _c: ToolContext
+) -> dict[str, object]:
+    item = await lookup_item(args.item)
+    blocker = await lookup_item(args.blocker)
+    ended = await _run(
+        args, end_item_blocker, _ctx(args, principal), item.id, blocker.id
+    )
+    return {
+        "dry_run": args.dry_run,
+        "ref": format_ref(item.ref),
+        "blocker": format_ref(blocker.ref),
+        "would_end" if args.dry_run else "ended": ended,
+        **await _links(args.dry_run or not ended, item.id),
+    }
+
+
 def _record(
     result: AgentRecordResult[Party] | AgentRecordResult[Place], dry_run: bool
 ) -> dict[str, object]:
@@ -1136,6 +1153,20 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         BlockerArgs,
         _blocker,
         effect="adds",
+    ),
+    _tool(
+        "end_blocker",
+        "End a blocker, so that one item no longer waits on another: a link made in "
+        "error, or work that a source or a person says need not wait. A blocker that is "
+        "done, dropped, or decided already blocks nothing, so it seldom needs ending. "
+        "An item also waits on what blocks the items above it: end that blocker on the "
+        "item that has it (get_item lists each item's own under blocked_by). Applies at "
+        "once; ended is false, and nothing changes, when blocker does not block the "
+        f"item itself. {_WRITE}",
+        WRITE,
+        BlockerArgs,
+        _end_blocker,
+        effect="changes",
     ),
     _tool(
         "file_capture",

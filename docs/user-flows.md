@@ -924,6 +924,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given I ask my agent for an item or where to see it, then it gives the item's full link in couplefins: a project or decision opens its page, an option its decision's, a task its row on its project's page (v1.20.2: a task opens its own page, `/home/tasks/<id>`)
 - Given my agent changes something, then its reply links the page of what changed and the review page where I can undo it
 - Given my agent set or moved a date, added a blocker, or put an item at a place, on an item I review, when I tap Undo on the review page, then the date comes back with its source, the blocker or the place ends, in one step
+- Given my agent ended a blocker on an item I review, when I tap Undo on the review page, then the item waits on it again (v1.20.10)
 - Given my agent changed a party's, place's, or phase's fields, when either of us taps Undo, then they get back the values the change replaced; given the agent added one, then it shows with no Undo, since nothing is deleted
 - Given something the agent set changed since, then the review page shows both values and no Undo
 

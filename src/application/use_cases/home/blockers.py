@@ -1,6 +1,7 @@
 """Blockers: one item must finish before another. None is ever deleted: a blocker
 ends by the change that ended it."""
 
+from collections.abc import Iterable
 from uuid import UUID
 
 from attrs import evolve
@@ -19,6 +20,16 @@ from src.domain.exceptions import ValidationError
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 
 
+def active_blocker(
+    active: Iterable[Blocker], item_id: UUID, blocker_id: UUID
+) -> Blocker | None:
+    """The one of the ``active`` blockers by which ``blocker`` blocks ``item``, if any."""
+    return next(
+        (x for x in active if x.item_id == item_id and x.blocker_id == blocker_id),
+        None,
+    )
+
+
 async def add_blocker(
     uow: UnitOfWorkProtocol, ctx: WriteContext, item_id: UUID, blocker_id: UUID
 ) -> Blocker:
@@ -30,10 +41,7 @@ async def add_blocker(
     blocker = await require_item(uow, blocker_id)
     # The loop check takes the graph lock, so a blocker a parallel write added is seen.
     _, active = await check_no_loop(uow, added=[(item.id, blocker.id)])
-    existing = next(
-        (x for x in active if x.item_id == item.id and x.blocker_id == blocker.id),
-        None,
-    )
+    existing = active_blocker(active, item.id, blocker.id)
     if existing is not None:
         return existing
     added = new_blocker(recorder, item.id, blocker)
@@ -61,3 +69,16 @@ async def end_blocker(
     )
     await uow.commit()
     return saved
+
+
+async def end_item_blocker(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, item_id: UUID, blocker_id: UUID
+) -> bool:
+    """End the blocker by which ``blocker`` blocks ``item``. False, and nothing
+    written, when it does not block the item itself (one above it can still wait)."""
+    active = await uow.item_blockers.list_active()
+    found = active_blocker(active, item_id, blocker_id)
+    if found is None:
+        return False
+    await end_blocker(uow, ctx, found.id)
+    return True

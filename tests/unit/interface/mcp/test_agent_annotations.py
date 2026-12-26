@@ -19,6 +19,7 @@ CHANGES = {
     "merge_party",
     "set_place",
     "end_item_place",
+    "end_blocker",
     "set_phase",
     "move_item",
     "apply_batch",

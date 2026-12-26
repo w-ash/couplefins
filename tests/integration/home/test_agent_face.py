@@ -313,6 +313,7 @@ class TestAgentRoles:
             ("add_item", {"type": "task", "title": "New"}),
             ("set_item_date", {"kind": "start", "value": "2027-01-04"}),
             ("add_blocker", {"blocker": "W-1"}),
+            ("end_blocker", {"blocker": "W-1"}),
         ],
     )
     async def test_agent_read_is_refused_every_write_tool(

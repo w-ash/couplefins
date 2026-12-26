@@ -185,6 +185,7 @@ when, put no amount in a title or field, and report each field's outcome.
 | `set_item_date` | `home:write` | `{item, kind, value, expect, why, source, agent_label, dry_run}`; applies at once |
 | `choose_option` | `home:write` | `{decision, options, outcome, why, source, agent_label, dry_run}`; records a decision's choice as the token's person; applies at once (v1.19.0) |
 | `add_blocker` | `home:write` | `{item, blocker, why, source, agent_label, dry_run}` |
+| `end_blocker` | `home:write` | `{item, blocker, why, source, agent_label, dry_run}`; ends the blocker between the two; applies at once (v1.20.10) |
 | `file_capture` | `home:write` | `{capture, item, type, title, parent, why, agent_label, dry_run}`; files one capture onto an item or as a new item, which lands open |
 | `set_party` | `home:write` | `{party, name, kind, other_names, member_of, trade, license, reach_by, referred_by, person_id, why, source, agent_label, dry_run}`; adds a party (no `party`) or changes the one named; applies at once (v1.18.0; the last five v1.19.0) |
 | `merge_party` | `home:write` | `{party, into, why, source, agent_label, dry_run}`; retires `party`, a duplicate, into `into`, which stays; applies at once (v1.20.2.2) |
@@ -199,7 +200,7 @@ when, put no amount in a title or field, and report each field's outcome.
 | `delete_item` | `home:write` | `{item, why, source, agent_label, dry_run}`; erases an item, everything under it, and every trace of them; no undo (v1.20.6) |
 
 A token sees only the tools its scopes allow: `agent-read` the four read tools,
-`agent-write` all twenty. A write tool called with an `agent-read` token answers
+`agent-write` all twenty-one. A write tool called with an `agent-read` token answers
 `FORBIDDEN` and writes nothing; an unknown tool answers `NOT_FOUND`. The server names
 itself `couplefins-home`.
 
@@ -261,6 +262,11 @@ Replies are one JSON object in the result's text:
   apply` on a dry run).
 - `add_blocker`: `{"dry_run": false, "linked": true}`, or `{"dry_run": true,
   "would_link": true}`; a link that exists answers `linked` and adds nothing.
+- `end_blocker`: `{"dry_run", "ref", "blocker", "ended"}`, `ref` and `blocker` the two
+  items' refs; `would_end` in place of `ended` on a dry run. It is false, with nothing
+  changed and no links, when `blocker` does not block the item itself. An item also waits
+  on what blocks the items above it: that blocker ends on the item that has it. A blocker
+  that was merged still goes by its own ref, as `get_item`'s `blocked_by` shows it.
 - `file_capture`: below.
 - `set_party`: `{"dry_run", "added", "party": {"id", "name", "other_names", "kind",
   "trade", "license", "person_id", "member_of", "reach_by", "referred_by"}}`, each of
@@ -693,6 +699,15 @@ Before and after v1.20.6, for the authors of the sync job and the agents on this
   agent, why, and source, so `GET /home/version` moves. An item can leave the export's
   `items` with no merge: only its `deleted` change names its id.
 - An `agent-write` token lists twenty tools instead of nineteen. A client that checks
+  the list for an exact set adds the one.
+
+Before and after v1.20.10, for the agents on this endpoint:
+
+- Before: an agent added a blocker, and only a person could end one, on the Home pages.
+- After: `end_blocker` ends one by the two items it links. The end is a `blocker` change
+  with the blocker's ref as `old_value` and null as `new_value`, as a person's is, and an
+  Undo on the review page brings the blocker back.
+- An `agent-write` token lists twenty-one tools instead of twenty. A client that checks
   the list for an exact set adds the one.
 
 Status moves are one table for people and agents (`STATUS_MOVES` in

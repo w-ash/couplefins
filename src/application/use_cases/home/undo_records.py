@@ -35,7 +35,11 @@ from src.application.use_cases._shared.home_writes import (
     require_item_for_update,
     standing_party,
 )
-from src.application.use_cases.home.blockers import add_blocker, end_blocker
+from src.application.use_cases.home.blockers import (
+    active_blocker,
+    add_blocker,
+    end_item_blocker,
+)
 from src.application.use_cases.home.item_dates import SetDateCommand, set_date
 from src.application.use_cases.home.item_places import add_item_place, end_item_place
 from src.application.use_cases.home.reads import HomeRead, find_item
@@ -166,17 +170,10 @@ class RecordsNow:
         return self._records.get((record_kind, record_id))
 
 
-async def _active_blocker_id(now: RecordsNow, item_id: UUID, ref: str) -> UUID | None:
-    """The active blocker by which the item named by ``ref`` blocks the item, if any."""
+async def _is_blocked_by(now: RecordsNow, item_id: UUID, ref: str) -> bool:
+    """Whether the item named by ``ref`` blocks the item now."""
     blocker = await find_item(now.uow, ref)
-    return next(
-        (
-            x.id
-            for x in await now.blockers()
-            if x.item_id == item_id and x.blocker_id == blocker.id
-        ),
-        None,
-    )
+    return active_blocker(await now.blockers(), item_id, blocker.id) is not None
 
 
 async def _place_id(now: RecordsNow, name: str) -> UUID | None:
@@ -214,8 +211,7 @@ async def _held_now(now: RecordsNow, c: Change) -> str | None:
         return as_text(found.value if found else None)
     if record_kind == BLOCKER:
         ref = c.new_value or c.old_value or ""
-        active = await _active_blocker_id(now, record_id, ref) is not None
-        return ref if active else None
+        return ref if await _is_blocked_by(now, record_id, ref) else None
     if record_kind == ITEM_PLACE:
         place_id = await _changed_place(now, c)
         # A place renamed or gone since reads as moved: its undo would not find it.
@@ -427,13 +423,11 @@ async def _undo_blocker(
 ) -> None:
     """End a blocker the write added, or bring back one it ended."""
     uow = now.uow
+    blocker = await find_item(uow, change.new_value or change.old_value or "")
     if change.new_value is not None:
-        active = await _active_blocker_id(now, item_id, change.new_value)
-        if active is not None:
-            await end_blocker(uow, ctx, active)
-        return
-    blocker = await find_item(uow, change.old_value or "")
-    await add_blocker(uow, ctx, item_id, blocker.id)
+        await end_item_blocker(uow, ctx, item_id, blocker.id)
+    else:
+        await add_blocker(uow, ctx, item_id, blocker.id)
 
 
 async def _undo_place(

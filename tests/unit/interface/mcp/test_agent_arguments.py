@@ -68,6 +68,7 @@ async def _refusal(tool: str, arguments: dict[str, Any]) -> dict[str, str]:
         ("set_item_date", {"item": "W-1", "kind": "start", "value": "next week"},
          "value"),
         ("add_blocker", {"blocker": "W-1"}, "item"),
+        ("end_blocker", {"item": "W-1"}, "blocker"),
         ("file_capture", {"capture": "not an id"}, "capture"),
         ("set_party", {"name": "X"}, "needs kind"),
         ("set_party", {"name": "X", "kind": "boss"}, "kind"),
