@@ -7,9 +7,9 @@ from fastapi import APIRouter, Depends
 from src.application.runner import execute_use_case
 from src.application.use_cases import transactions
 from src.application.use_cases.transactions import (
+    UNSET,
     BulkModifyTagsCommand,
     BulkUpdateTransactionsCommand,
-    Unset,
 )
 from src.infrastructure.events.event_bus import event_bus
 from src.interface.api.dependencies import CurrentUser, get_current_user
@@ -29,24 +29,24 @@ from src.interface.api.schemas.transactions import (
 router = APIRouter(tags=["transactions"], dependencies=[Depends(get_current_user)])
 
 
-def _given[T](value: T | None) -> T | Unset:
-    """A field's value, or Unset when the request leaves it out or null."""
-    return Unset.UNSET if value is None else value
+def _given[T](value: T | None) -> T | UNSET:
+    """A field's value, or UNSET when the request leaves it out or null."""
+    return UNSET if value is None else value
 
 
 class _CommandFields(TypedDict):
     category: str | None
     notes: str | None
-    payer_percentage: int | Unset
-    household: bool | Unset
-    is_excluded: bool | Unset
-    depositor_person_id: UUID | Unset | None
-    owner_shares: Mapping[UUID, int] | Unset | None
+    payer_percentage: int | UNSET
+    household: bool | UNSET
+    is_excluded: bool | UNSET
+    depositor_person_id: UUID | UNSET | None
+    owner_shares: Mapping[UUID, int] | UNSET | None
 
 
 def _command_fields(body: TransactionChangesRequest) -> _CommandFields:
     """The update command's fields from either PATCH body. The joint-row
-    fields are Unset when the request leaves them out; an explicit null is
+    fields are UNSET when the request leaves them out; an explicit null is
     a value that clears the field."""
     sent = body.model_fields_set
     return _CommandFields(
@@ -56,9 +56,9 @@ def _command_fields(body: TransactionChangesRequest) -> _CommandFields:
         household=_given(body.household),
         is_excluded=_given(body.is_excluded),
         depositor_person_id=(
-            body.depositor_person_id if "depositor_person_id" in sent else Unset.UNSET
+            body.depositor_person_id if "depositor_person_id" in sent else UNSET
         ),
-        owner_shares=body.owner_shares if "owner_shares" in sent else Unset.UNSET,
+        owner_shares=body.owner_shares if "owner_shares" in sent else UNSET,
     )
 
 

@@ -4,7 +4,7 @@ splits, each edit recorded."""
 from collections.abc import Collection, Iterable, Mapping
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from enum import Enum, StrEnum
+from enum import StrEnum
 from uuid import UUID
 
 from attrs import define, field
@@ -43,9 +43,8 @@ from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.split_rules import check_owner_shares, check_payer_percentage
 from src.domain.validators import positive
 
-
-class Unset(Enum):
-    UNSET = "UNSET"
+# The value of a field that a command leaves unchanged, and its type.
+UNSET = sentinel("UNSET")
 
 
 @define(frozen=True, slots=True)
@@ -56,12 +55,12 @@ class BulkUpdateTransactionsCommand:
     category: str | None = None
     notes: str | None = None
     tags: tuple[str, ...] | None = None
-    payer_percentage: int | Unset = field(default=Unset.UNSET)
-    household: bool | Unset = field(default=Unset.UNSET)
-    is_excluded: bool | Unset = field(default=Unset.UNSET)
+    payer_percentage: int | UNSET = UNSET
+    household: bool | UNSET = UNSET
+    is_excluded: bool | UNSET = UNSET
     # Joint rows only. None clears the value.
-    depositor_person_id: UUID | Unset | None = field(default=Unset.UNSET)
-    owner_shares: Mapping[UUID, int] | Unset | None = field(default=Unset.UNSET)
+    depositor_person_id: UUID | UNSET | None = UNSET
+    owner_shares: Mapping[UUID, int] | UNSET | None = UNSET
     edited_by_person_id: UUID | None = None
 
 
@@ -90,15 +89,15 @@ def _collect_updates(
     if command.tags is not None:
         updates["tags"] = tuple(t.lower() for t in command.tags)
         check_area_tags(updates["tags"])
-    if not isinstance(command.payer_percentage, Unset):
+    if command.payer_percentage is not UNSET:
         updates["payer_percentage"] = command.payer_percentage
-    if not isinstance(command.household, Unset):
+    if command.household is not UNSET:
         updates["household"] = command.household
-    if not isinstance(command.is_excluded, Unset):
+    if command.is_excluded is not UNSET:
         updates["is_excluded"] = command.is_excluded
-    if not isinstance(command.depositor_person_id, Unset):
+    if command.depositor_person_id is not UNSET:
         updates["depositor_person_id"] = command.depositor_person_id
-    if not isinstance(command.owner_shares, Unset):
+    if command.owner_shares is not UNSET:
         updates["owner_shares"] = command.owner_shares
     return updates
 
@@ -115,7 +114,7 @@ def _validate_command(
         raise ValidationError(
             "date and amount can only be changed for a single transaction"
         )
-    if not isinstance(command.payer_percentage, Unset):
+    if command.payer_percentage is not UNSET:
         as_validation_error(check_payer_percentage, command.payer_percentage)
 
 

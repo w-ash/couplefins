@@ -110,7 +110,7 @@ async def agent_update_item(
     ctx: WriteContext,
     item_id: UUID,
     changes: Mapping[str, object],
-    expect: Mapping[str, str | None] = MappingProxyType({}),
+    expect: Mapping[str, str | None] = frozendict(),
 ) -> AgentUpdateResult:
     """Apply every field change at once, under every rule (``update_item``); a rule
     broken refuses the whole write. ``expect`` is kept as the value read. The fields
@@ -250,7 +250,7 @@ def _resolved[R: (Party, Place, Phase)](
     records: list[R],
     command: AgentRecordCommand,
     what: str,
-    links: Mapping[str, str] = MappingProxyType({}),
+    links: Mapping[str, str] = frozendict(),
 ) -> tuple[R | None, dict[str, object]]:
     """The record to change (None to add) and the changes, each link as an id.
 

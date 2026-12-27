@@ -23,7 +23,6 @@ step, or under an option, keeps its place. A sort's label is its column's header
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date, timedelta
-from types import MappingProxyType
 from typing import Final
 from uuid import UUID
 
@@ -773,7 +772,7 @@ def task_spec(
     *,
     in_decision: bool = False,
     steps_of: Item | None = None,
-    within: Mapping[str, str] | None = MappingProxyType({}),
+    within: Mapping[str, str] | None = frozendict(),
 ) -> ListSpec[Item]:
     """Tasks, over ``scope``: the tasks of a project, party, place, or decision, or
     every task. In a decision's list, work behind its choice is open work. A project's

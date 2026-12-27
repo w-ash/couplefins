@@ -3,7 +3,6 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from alembic.config import Config
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -11,9 +10,10 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from sqlalchemy.pool import NullPool
+lazy from alembic.config import Config
 
-from alembic import command
 from src.config.settings import get_settings
+lazy from alembic import command
 
 # This module sits four levels below the repo root. Resolving the migration
 # directory absolutely keeps `run_migrations` working from any cwd, not just a

@@ -190,8 +190,8 @@ class Write:
     none, for fields that are set and cleared together."""
 
     route: WriteRoute
-    also: Mapping[str, str | None] = field(factory=dict[str, str | None])
-    also_clear: Mapping[str, str | None] = field(factory=dict[str, str | None])
+    also: Mapping[str, str | None] = frozendict()
+    also_clear: Mapping[str, str | None] = frozendict()
     field: str | None = None
     date_kind: DateKind | None = None
 
@@ -248,7 +248,7 @@ class Add:
 
     label: str
     type: AddType
-    defaults: Mapping[str, str | None] = field(factory=dict[str, str | None])
+    defaults: Mapping[str, str | None] = frozendict()
     ask: Ask | None = None
     name_label: str = "Title"
 
@@ -264,7 +264,7 @@ class Action:
     label: str
     target_id: UUID | None = None
     primary: bool = False
-    defaults: Mapping[str, str | None] = field(factory=dict[str, str | None])
+    defaults: Mapping[str, str | None] = frozendict()
     expect_status: ItemStatus | None = None
 
 
@@ -828,4 +828,4 @@ class More:
 
     label: str
     list: ListKind
-    query: Mapping[str, str] = field(factory=dict[str, str])
+    query: Mapping[str, str] = frozendict()

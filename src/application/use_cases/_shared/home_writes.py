@@ -9,7 +9,6 @@ gap; the items that shift get a new number and no change.
 
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime
-from types import MappingProxyType
 from typing import Final, cast
 from uuid import UUID, uuid4
 
@@ -514,7 +513,7 @@ async def apply_item_changes(
     item: Item,
     changes: Mapping[str, object],
     expect: Mapping[str, str | None],
-    reverses: Mapping[str, UUID] = MappingProxyType({}),
+    reverses: Mapping[str, UUID] = frozendict(),
 ) -> Item:
     """Apply plain field changes to a locked item, under every rule, and record them.
 
@@ -545,8 +544,8 @@ def record_fields(
     item: Item,
     saved: Item,
     names: Iterable[str],
-    expect: Mapping[str, str | None] = MappingProxyType({}),
-    reverses: Mapping[str, UUID] = MappingProxyType({}),
+    expect: Mapping[str, str | None] = frozendict(),
+    reverses: Mapping[str, UUID] = frozendict(),
 ) -> None:
     """Record the change of each named field from ``item`` to ``saved``, and of its
     position. An item in a new group gets a position change even when the number is the

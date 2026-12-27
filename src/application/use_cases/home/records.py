@@ -1,7 +1,6 @@
 """Parties, places, and phases: one record each, whatever items name them."""
 
 from collections.abc import Mapping
-from types import MappingProxyType
 from typing import Final
 from uuid import UUID, uuid4
 
@@ -66,7 +65,7 @@ async def create_party(
     ctx: WriteContext,
     name: str,
     kind: PartyKind,
-    fields: Mapping[str, object] = MappingProxyType({}),
+    fields: Mapping[str, object] = frozendict(),
 ) -> Party:
     """Add a party; record a change per field set."""
     recorder = ChangeRecorder.start(ctx)
@@ -229,7 +228,7 @@ async def create_place(
     uow: UnitOfWorkProtocol,
     ctx: WriteContext,
     name: str,
-    fields: Mapping[str, object] = MappingProxyType({}),
+    fields: Mapping[str, object] = frozendict(),
 ) -> Place:
     """Add a place, inside a place that exists; record a change per field set."""
     recorder = ChangeRecorder.start(ctx)
@@ -276,7 +275,7 @@ async def create_phase(
     ctx: WriteContext,
     name: str,
     position: int,
-    fields: Mapping[str, object] = MappingProxyType({}),
+    fields: Mapping[str, object] = frozendict(),
 ) -> Phase:
     """Add a phase at a position; record a change per field set."""
     recorder = ChangeRecorder.start(ctx)

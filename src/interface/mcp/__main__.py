@@ -15,7 +15,16 @@ import os
 import sys
 
 from src.config.logging import setup_logging
-from src.interface.mcp.install import ENV_PERSON
+from src.interface.mcp.install import (
+    CLIENTS,
+    ENV_PERSON,
+    build_client_config,
+    claude_code_command,
+)
+
+# Lazy, so that logging goes to stderr before the server loads: stdout is the
+# JSON-RPC channel.
+lazy from src.interface.mcp.server import serve_stdio
 
 
 def _person_from_env() -> str:
@@ -33,8 +42,6 @@ def _serve() -> None:
             file=sys.stderr,
         )
         raise SystemExit(2)
-    from src.interface.mcp.server import serve_stdio
-
     # Client-driven shutdown (the MCP client kills the subprocess) surfaces
     # as KeyboardInterrupt/EOF — exit quietly rather than dumping a traceback.
     with contextlib.suppress(KeyboardInterrupt):
@@ -42,12 +49,6 @@ def _serve() -> None:
 
 
 def _install(argv: list[str]) -> None:
-    from src.interface.mcp.install import (
-        CLIENTS,
-        build_client_config,
-        claude_code_command,
-    )
-
     # Client keys and person names share the positional slots, so both
     # orders are accepted: `install <person> [client]` and
     # `install <client> [person]`. A leading client key is never treated as

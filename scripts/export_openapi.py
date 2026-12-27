@@ -7,12 +7,12 @@ import json
 from pathlib import Path
 import sys
 
+lazy from src.interface.api.app import create_app
+
 # Ensure project root is on sys.path when invoked directly
 project_root = Path(__file__).resolve().parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
-
-from src.interface.api.app import create_app  # ruff: ignore[module-import-not-at-top-of-file]
 
 app = create_app()
 spec = app.openapi()

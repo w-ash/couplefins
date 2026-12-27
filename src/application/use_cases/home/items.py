@@ -1,7 +1,6 @@
 """Create, change, order, move, and merge items, each through the one write path."""
 
 from collections.abc import Mapping, Sequence
-from types import MappingProxyType
 from typing import Final
 from uuid import UUID
 
@@ -68,7 +67,7 @@ async def update_item(
     ctx: WriteContext,
     item_id: UUID,
     changes: Mapping[str, object],
-    expect: Mapping[str, str | None] = MappingProxyType({}),
+    expect: Mapping[str, str | None] = frozendict(),
 ) -> tuple[Item, Change | None]:
     """Change an item's fields. Raise ValidationError when a rule refuses it. Return
     the item and the write's first change, which an undo of it names; None when
@@ -293,8 +292,8 @@ async def apply_move(  # ruff: ignore[too-many-parameters] (a move has these par
     parent_id: UUID | None,
     pick: Pick | None = None,
     *,
-    also: Mapping[str, object] = MappingProxyType({}),
-    reverses: Mapping[str, UUID] = MappingProxyType({}),
+    also: Mapping[str, object] = frozendict(),
+    reverses: Mapping[str, UUID] = frozendict(),
 ) -> Item:
     """Give the item a new type and parent, under every rule, and record each change.
 
@@ -319,7 +318,7 @@ async def plan_move(
     parent_id: UUID | None,
     pick: Pick | None = None,
     *,
-    also: Mapping[str, object] = MappingProxyType({}),
+    also: Mapping[str, object] = frozendict(),
 ) -> tuple[Item, dict[str, object]]:
     """The item as ``apply_move`` would save it, and the changes, under every rule;
     nothing is saved."""

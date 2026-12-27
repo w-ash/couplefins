@@ -1,5 +1,7 @@
 # Both hook types: `pre-commit install` installs them.
 default_install_hook_types: [pre-commit, commit-msg]
+default_language_version:
+    python: python3.15  # The debug-statements hook parses our code with its own Python
 repos:
 -   repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0

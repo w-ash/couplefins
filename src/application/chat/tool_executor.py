@@ -115,6 +115,7 @@ from src.application.use_cases.settlements import (
     unlink_settlement_transaction,
 )
 from src.application.use_cases.transactions import (
+    UNSET,
     BulkModifyTagsCommand,
     BulkUpdateTransactionsCommand,
     GetTransactionEditsResult,
@@ -122,7 +123,6 @@ from src.application.use_cases.transactions import (
     SearchTransactionsResult,
     SplitEntry,
     TagAction,
-    Unset,
     apply_bulk_tag_changes,
     apply_bulk_transaction_updates,
     get_tags,
@@ -1280,18 +1280,16 @@ def _bulk_commit(
         BulkUpdateTransactionsCommand(
             transaction_ids=ids,
             edited_by_person_id=editor,
-            household=cast(bool | Unset, fields.get("household", Unset.UNSET)),
-            payer_percentage=cast(
-                int | Unset, fields.get("payer_percentage", Unset.UNSET)
-            ),
-            is_excluded=cast(bool | Unset, fields.get("is_excluded", Unset.UNSET)),
+            household=cast(bool | UNSET, fields.get("household", UNSET)),
+            payer_percentage=cast(int | UNSET, fields.get("payer_percentage", UNSET)),
+            is_excluded=cast(bool | UNSET, fields.get("is_excluded", UNSET)),
             category=category,
             depositor_person_id=cast(
-                UUID | Unset | None, fields.get("depositor_person_id", Unset.UNSET)
+                UUID | UNSET | None, fields.get("depositor_person_id", UNSET)
             ),
             owner_shares=cast(
-                Mapping[UUID, int] | Unset | None,
-                fields.get("owner_shares", Unset.UNSET),
+                Mapping[UUID, int] | UNSET | None,
+                fields.get("owner_shares", UNSET),
             ),
         )
         if fields

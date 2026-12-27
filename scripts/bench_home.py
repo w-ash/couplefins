@@ -35,20 +35,20 @@ from sqlalchemy import event, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+lazy from src.application.use_cases._shared.household_clock import (  # ruff: ignore[import-private-name]
+    household_date,
+)
+lazy from src.config.settings import get_settings
+lazy from src.infrastructure.persistence.database.db_connection import (
+    reset_engine_cache,
+)
+lazy from src.interface.api.app import create_app
+lazy from src.interface.api.rate_limit import get_login_limiter
+
 # Ensure project root is on sys.path when invoked directly
 project_root = Path(__file__).resolve().parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
-
-from src.application.use_cases._shared.household_clock import (  # ruff: ignore[module-import-not-at-top-of-file, import-private-name]
-    household_date,
-)
-from src.config.settings import get_settings  # ruff: ignore[module-import-not-at-top-of-file]
-from src.infrastructure.persistence.database.db_connection import (  # ruff: ignore[module-import-not-at-top-of-file]
-    reset_engine_cache,
-)
-from src.interface.api.app import create_app  # ruff: ignore[module-import-not-at-top-of-file]
-from src.interface.api.rate_limit import get_login_limiter  # ruff: ignore[module-import-not-at-top-of-file]
 
 type Row = dict[str, object]
 
