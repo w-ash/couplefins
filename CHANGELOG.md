@@ -10,6 +10,12 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.20.11] - 2026-12-26
+
+### Changed
+
+- Use Python 3.15's lazy imports, `frozendict`, and `sentinel` in place of the code that stood in for them. No page, route, or agent tool changes.
+
 ## [1.20.10] - 2026-12-26
 
 ### Added
