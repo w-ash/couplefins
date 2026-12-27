@@ -12,10 +12,11 @@ Key hooks:
 - `useBudgetFilters()` → `{ scope, viewMode, sortMode }` from URL params (`web/src/lib/budget-filters.ts`)
 - `useTransactionFilters()` → filters + sorted results (`web/src/lib/transaction-filters.ts`)
 
-### Zustand (identity and chat panel)
+### Zustand (identity, chat panel, and typed adds)
 
 - `useIdentityStore` — `currentPersonId` and `currentPersonName`, in memory only; `signedIn(onSuccess)` for a sign-in mutation (`web/src/lib/identity.ts`)
 - `useChatStore` — the chat panel's state (`web/src/lib/chat.ts`)
+- `useTypedAdds` — names typed in Home's Add fields and not added yet (`web/src/lib/typed-adds.ts`)
 
 ### Tanstack Query (server state)
 
@@ -39,8 +40,8 @@ Key hooks:
 | `lib/transaction-filters.ts` | `useTransactionFilters()` → `filtered`, the filter state and setters, per-filter counts |
 | `lib/adjustments.ts` | `downloadAdjustmentCsv()` |
 | `lib/query-keys.ts` | `useSaved()`, `useInvalidate()`, `invalidateEntity()` |
-| `lib/tone.ts` | `Tone`, `TONE_BADGE_CLASSES`, `stateTone()` |
-| `lib/navigation.ts` | `PRIMARY_ROUTES`, `SECONDARY_ROUTES`, `visibleSecondaryRoutes()`, `CHAT_ROUTE` |
-| `hooks/useFeatures.ts` | `useFeatures()` → `{ chat, tracker }` from the health check |
+| `lib/tone.ts` | `Tone`, `TONE_BADGE_CLASSES` |
+| `lib/navigation.ts` | `MONEY`, `HOME`, `TIERS`, `HOME_ROOT`, `SETTINGS_ROUTE`, `CHAT_ROUTE`, `tierOf()`, `currentRoute()` |
+| `hooks/useFeatures.ts` | `useFeatures()` → `{ chat }` from the health check |
 | `hooks/useSetToggle.ts` | `useSetToggle()` → Set-based multi-select state |
 | `hooks/useTemporary.ts` | `useTemporary()` → auto-resetting state (e.g., success messages) |

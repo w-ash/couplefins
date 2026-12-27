@@ -50,4 +50,4 @@ Built into the existing codebase:
 - [ ] Finance: `formatCurrency()` used, amounts colored, status has icon + color?
 - [ ] Copy: verb + object CTAs, neutral framing, no generic text?
 - [ ] Components: using `Page`, `Section`, `Dialog`, the form kit, `Button`, `ToneBadge` (not ad-hoc)?
-- [ ] State: URL params for filters/dates, Zustand only for identity and the chat panel?
+- [ ] State: URL params for filters/dates, Zustand only for identity, the chat panel, and typed adds?

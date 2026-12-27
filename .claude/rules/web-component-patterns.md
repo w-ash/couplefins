@@ -8,7 +8,7 @@ paths:
 
 Use shared building blocks — never hand-roll equivalent styling inline.
 
-- **Pages**: `<Page width icon title badge? back? actions? nav?>` from `@/components/Page` — never hand-roll the wrapper or h1
+- **Pages**: `<Page width icon title badge? back? actions? nav?>` from `@/components/Page` — never hand-roll the wrapper or h1. Home pages take their title row and h1 from `HomeHeader` (`@/pages/home/HomeHeader`) instead, at full width
 - **Async states**: `<Loaded query label inline? errorFallback? notFound?>{(data) => …}</Loaded>` from `@/components/Page`; `PageEmpty` from `@/components/PageStates`
 - **Cards**: `<Section title description? meta? action? icon? padding?>` for a labelled card, with `SectionEmpty` and `SectionList`; `<Card padding>` (default/compact/none) otherwise — a padding class has no effect; nested cards use `nestedCardClass`
 - **Dialogs**: `<Dialog open onClose title size?>` (a bottom sheet on phones); `<DialogForm>` for a form, `<ConfirmDialog>` for yes/no, `<DialogActions>` for other buttons

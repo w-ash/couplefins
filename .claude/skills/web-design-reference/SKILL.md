@@ -107,7 +107,7 @@ Plain language, factual, no celebration. "Import Complete" with a summary, not "
 
 ## Information Architecture
 
-Two tiers (`lib/navigation.ts`), switched by `TierSwitch` at the top of the sidebar and the phone's top bar. Money: Dashboard / Transactions / Settle Up / Budget / Insights / Ownership / Upload. Home: Overview / Agent changes / People and firms / Places (the table pages arrive in v1.20.2). Settings (Account and Tokens) sits at the sidebar's foot, and the Ask chat panel at the right edge. "History" is NOT a standalone page.
+Two tiers (`lib/navigation.ts`), switched by `TierSwitch` at the top of the sidebar and the phone's top bar. Money: Dashboard / Transactions / Settle Up / Budget / Insights / Ownership / Upload. Home: Projects / Needs you / Tasks / Decisions / People and firms / Places / Inbox / Agent changes. Settings sits at the sidebar's foot, and the Ask chat panel at the right edge. "History" is NOT a standalone page.
 
 ---
 

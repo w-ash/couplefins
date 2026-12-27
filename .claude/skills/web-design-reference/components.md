@@ -16,7 +16,7 @@ All components live in `web/src/components/`.
 
 | Component | Purpose | Key props |
 |---|---|---|
-| `Button` | Actions | `variant` (primary/secondary/destructive/quiet), `size` (default/sm/icon), `tone` (quiet only: muted/primary/destructive), `loading`, `loadingText`, `icon`, `fullWidth` |
+| `Button` | Actions | `variant` (primary/secondary/destructive/quiet), `size` (default/sm/compact/icon; compact is for dense pages), `tone` (quiet only: muted/primary/destructive), `loading`, `loadingText`, `icon`, `fullWidth` |
 | `IconButton` | Icon-only action, 44px target on phones | `label`, `icon`, `tone` (muted/destructive), `pending` |
 | `DisclosureButton` (`ExpandChevron.tsx`) | Quiet button that shows or hides what follows | `expanded`, `onToggle`, `controls`, `size` (sm/xs) |
 | `Dialog` | Modal; a bottom sheet on phones | `open`, `onClose`, `title`, `subtitle`, `size` (default/sm) |
@@ -46,7 +46,7 @@ All components live in `web/src/components/`.
 | `Sidebar` | Left nav (w-56): `TierSwitch`, a `NavItem` per page of the current tier (`lib/navigation.ts`), Settings at the foot, and `LoggedInUser` |
 | `TierSwitch` | The Money \| Home switch; each half opens its tier's first page |
 | `BottomNav` / `MoreSheet` | Phone nav: the current tier's first four pages, then the rest, Settings and Ask in a sheet |
-| `NavItem` | Sidebar link for one `NavRoute`; active: `border-l-2 border-primary bg-accent font-medium` |
+| `NavItem` | Sidebar link for one `NavRoute`; active: `bg-accent font-medium` with an inset primary bar at the left |
 | `AppLayout` (`layouts/`) | Shell: sidebar, skip link, `<main id="main-content">` outlet |
 | `AuthShell` | Full-screen frame before the app opens: theme toggle, mark (logo or `warning`), title, subtitle |
 | `PersonPicker` / `PersonForm` | Sign-in: choose a person, then their form |
@@ -61,8 +61,8 @@ Use these instead of raw Tailwind for inputs: `inputSurfaceClass` (border, surfa
 
 ## Icon Library
 
-**lucide-react** (^1.88.0). All icons come from this package.
+**lucide-react**. All icons come from this package.
 
-Nav icons: `LayoutDashboard`, `ArrowLeftRight`, `HandCoins`, `PieChart`, `TrendingUp`, `House`, `ListChecks`, `Upload`, `Settings`, `MessageCircle` (Ask)
+Nav icons: each page's is in `lib/navigation.ts`
 
 Category group icons registered in `lib/category-icons.ts` — 20 icons mapped by name string. Use `getCategoryGroupIcon(iconName)` to resolve; defaults to `Tag` icon.

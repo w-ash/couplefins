@@ -8,7 +8,7 @@ Couplefins is a household finance tool for couples. Each person uses their own M
 
 1. **Settlement** — "Who owes whom?" Each transaction has a `payer_percentage` (0-100). When < 100, the difference is owed to the payer. Every settlement explicitly records the months it covers as (year, month, amount) portions summing to the settlement amount (v1.11.0) — one portion for the monthly rent transfer, several for a catch-up lump (allocated at record time, oldest covered month first, remainder on the last). A month's balance is its charges' shares net minus the portions allocated to it; a year is the sum of its months, and Settle Up shows one year at a time with no all-time figure. Coverage is never inferred and portions are never reallocated — display math is purely additive.
 2. **Budgeting** — "Are we on track?" Each transaction has a `household` flag (bool). When true, it counts toward the household budget. Categories can also opt in personal spending via `include_personal`.
-3. **Home** — "What needs us, and what is next?" Projects, tasks, decisions, parties, places, and captures, with a change record and undo. People change it on the Home pages; agents change it through the MCP endpoint under service tokens (three fixed roles), and an agent's change applies at once, logged with an undo. It holds no money figures.
+3. **Home** — "What needs us, and what is next?" Projects, tasks, decisions, parties, places, and captures, with a change record and undo. People change it on the Home pages; agents change it through the MCP endpoint under service tokens (three fixed roles), and an agent's change applies at once, logged with an undo, except that `delete_item` erases for good and an added party, place, or phase has no undo. It holds no money figures.
 
 `payer_percentage` and `household` are orthogonal — a transaction can be household without being split (concert tickets each person bought), or split without being household (unusual, but the fields are independent). There is no `TransactionType` enum; "shared", "spotted", and "household-no-split" are human descriptions of field combinations, not stored types.
 
@@ -51,7 +51,9 @@ uv run pytest -m "" -n 8 --dist loadscope  # All tests; each worker makes and dr
 uv run pytest -k "test_name"            # Single test by name
 
 # Frontend / full stack
-BROWSER=none pnpm dev                   # API (:8001) + Vite (:5174); Vite opens a browser unless BROWSER=none
+# API (:8001) + Vite (:5174) on the local database; Vite opens a browser unless BROWSER=none
+DATABASE__URL=postgresql+asyncpg://couplefins:couplefins@localhost:5433/couplefins_dev BROWSER=none pnpm dev
+BROWSER=none pnpm --prefix web dev      # Vite only, no API or database: enough for the fixture e2e specs
 pnpm test                               # Vitest
 pnpm check                              # Biome lint + tsc + vite build
 pnpm generate                           # Orval codegen (refreshes OpenAPI first)
@@ -62,6 +64,8 @@ pnpm deps                               # Newest Python and web packages within 
 # Quality gate (run before committing; CI also runs pnpm check and pnpm test)
 uv run ruff check . --fix && uv run ruff format . && uv run basedpyright src/ && uv run vulture && uv run pytest
 ```
+
+**Production:** `.env` can point `DATABASE__URL` at the production database, and the API migrates and seeds its database at startup. A bare `pnpm dev`, `uvicorn`, or `alembic` therefore runs against production. Put the local `DATABASE__URL` above on the same command line each time, `uv run alembic` included; it overrides `.env`, and an `export` doesn't last between an agent's Bash calls. If `couplefins_dev` doesn't exist, create it in the running test container: `docker compose exec -T test-db createdb -U couplefins couplefins_dev`.
 
 The eleven e2e specs in `web/e2e/` each name in their header the database (fresh for eight, none for the three fixture specs), commands, and variables they need; `web/e2e/helpers.ts` gives the login limits to raise. Start Vite with `BROWSER=none` there too.
 
