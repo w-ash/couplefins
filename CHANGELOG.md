@@ -10,6 +10,21 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.21.0] - 2026-12-29
+
+### Added
+
+- The `joint` tag, for a purchase you paid for that the joint account should pay. It counts as household spending once, half in each person's own spending, and never enters Settle Up, whatever other split tags it has.
+- The `repays:<name>` label, for a joint payment that pays one of you back. The payment is a transfer whatever its category, so the purchase and its payback are never both spending.
+- "The joint account owes" on Ownership: what each of you paid, what came back, and what is still owed, with the rows behind each figure. It flags joint payments that may pay someone back but don't say whom.
+- The upload preview warns of a purchase tagged `joint` whose category is a transfer or income, as it would count nowhere.
+- `explain_joint_paybacks`, a read-only agent tool that gives the rules in `docs/advances.md`.
+
+### Changed
+
+- A `share:` or `loan:` label on a payment labelled `repays:` counts nothing: the purchase carries it.
+- A bulk edit in the Transactions page sends its tag and field changes one after the other, no longer at once.
+
 ## [1.20.11] - 2026-12-26
 
 ### Changed
