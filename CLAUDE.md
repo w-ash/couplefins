@@ -17,6 +17,7 @@ The Monarch CSV `shared` tag maps to `household=true` with a default 50/50 split
 Read these on demand — they are not preloaded:
 
 - `docs/domain.md` — tags, splits, settlement math, spending lenses, joint accounts, loans. Read before changing domain, import, settlement, or budget logic.
+- `docs/advances.md` — purchases on personal cards that the joint account pays back: the one definition, with an example and the known gaps. Read before answering or changing anything about joint-account paybacks.
 - `docs/user-flows.md` — user stories, acceptance criteria, the monthly ritual. Read before planning or implementing any feature.
 - `docs/backlog/README.md` — version matrix, roadmap, setup instructions. Read when releasing a version or checking what landed when.
 - `docs/deployment.md` — hosting on Fly.io, the deploy flow, configuration and secrets. Read when touching the Dockerfile, fly.toml, CI workflows, or anything about how the app runs in production.

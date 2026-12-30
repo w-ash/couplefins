@@ -22,7 +22,7 @@ user-invocable: false
 ## Key Domain Concepts
 - **`shared` tag**: marks a Monarch transaction as a shared expense
 - **`sXX` tag** (e.g., `s70`): payer covers XX% of the expense (default 50/50 if absent)
-- **`joint` tag**: a purchase on a personal account that the joint account should pay for. The joint account owes the payer; it never enters settlement (`docs/domain.md`, Advances and repayments)
+- **`joint` tag**: a purchase on a personal account that the joint account should pay for. The joint account owes the payer; it never enters settlement (`docs/advances.md`)
 - **Internal model**: `payer_person_id` + `payer_percentage` (0-100). Other person's share = `100 - payer_percentage`
 - **Settlement math**: each split row's shares net into its month's charge; every settlement records (year, month, amount) portions summing to its amount, allocated at record time and never reallocated. A month's balance is its charge less its portions; a year is the sum of its months. A month's status is `settled`, `partially_settled`, or `unpaid` (`src/domain/ledger.py`); details in `docs/domain.md`
 - **Amounts**: negative = expense, positive = income/refund (Monarch CSV convention, carried through entire stack)

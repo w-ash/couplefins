@@ -24,7 +24,7 @@ Monarch exports transactions via Settings > Data > Download Transactions. The CS
 The couple uses Monarch tags to classify transactions:
 
 - **`shared`** or **`split`** tag (case-insensitive): marks a transaction as a household expense and defaults to a 50/50 split
-- **`joint`** tag (case-insensitive): marks a purchase one person paid from a personal account that the joint account should pay for. It wins over every other split tag (see "Advances and repayments")
+- **`joint`** tag (case-insensitive): marks a purchase one person paid from a personal account that the joint account should pay for. It wins over every other split tag (see [advances.md](advances.md))
 - **`household`** tag (case-insensitive): marks a transaction as a household expense without implying a split — for expenses relevant to the couple's shared life but paid individually (e.g., concert tickets bought separately for an event you attend together)
 - **`sXX`** tag (e.g., `s70`): sets the payer's share to XX%. Authoritative — overrides any default from other tags. If multiple `sXX` tags are present, the highest value wins (payer takes the most share)
 - **Person name** tag (e.g., `bob`): marks a transaction as spotted — the payer fronted the money but the other person owes 100%. A spotted expense is the *beneficiary's* personal spending, so `household` stays false. Detected by matching tags against known person names (case-insensitive). Reserved tags (`shared`, `split`, `household`, `settlement`, `joint`) are never treated as person names.
@@ -84,7 +84,7 @@ Derived numbers, all computed in Python and served precomputed and direction-res
 
 Transaction classification uses two orthogonal fields — one for settlement, one for budget:
 
-- **`payer_percentage: int`** (0-100, always set, default 100) — the payer's share of this expense. Determines settlement math. The other person's share is always `100 - payer_percentage`, except on an advance (see "Advances and repayments").
+- **`payer_percentage: int`** (0-100, always set, default 100) — the payer's share of this expense. Determines settlement math. The other person's share is always `100 - payer_percentage`, except on an advance (see [advances.md](advances.md)).
 - **`household: bool`** (default false) — whether this transaction is relevant to the couple's shared life. Determines budget inclusion.
 
 Neither field implies the other. A transaction can be household without being split (concert you attended together but paid separately), or split without being household (unusual, but the fields are independent).
@@ -116,26 +116,11 @@ A **joint account** is an `Account` that both partners fund. Its rows have no pa
 
 ### Advances and repayments
 
-Three kinds of row pay for shared things, and each has one place in the model:
-
-| Row | Marked by | Spending | Settlement | The joint account owes | Unspent deposits | `share:` and `loan:` labels |
-|---|---|---|---|---|---|---|
-| Joint purchase | A joint account's row | Once, by owner shares | Never | No change | Down, by owner shares | Count, by owner shares |
-| **Advance** | A personal row tagged `joint` | Once, half each | Never | Up | No change | Count, half each |
-| **Repayment** | A joint row labelled `repays:<name>` | Never, whatever its category | Never | Down | Down, by owner shares | Never count |
-
-An **advance** is a purchase that a person paid from a personal account and the joint account should pay for: an appliance on Alice's card, a contractor Bob paid in cash. The debt runs from the joint account to the payer, never between the partners. Tag it whether or not it has been repaid.
-
-- **What the joint account owes** each person is their advances, less refunds, less their repayments (`src/domain/advances.py`; computed, never stored). One repayment can cover many advances, so rows are not matched one to one. Below zero, the joint account repaid too much. The Ownership page shows it.
-- **An advance needs a spending category.** One filed as a card payment or transfer is neither spending nor owed, and the upload preview lists it. A `share:` or `loan:` label on it still applies, as those ignore the category.
-- **The tag decides the split.** `with_advance_split` sets `household=true` and `payer_percentage=100` wherever a row can become an advance: at import, on an edit in the app, and when an account is unmarked. A payer split on an advance is refused. Removing the tag does not restore the split from before it, so set the split again.
-- **A `repays:` label names one of the couple** by the slug of their name (`repays:jose` for José), and a row takes one. An edit in the app that names anyone else, or both, is refused; an import keeps an unknown name, and it counts for nobody.
-- **Money sent back** after an overpayment takes the same `repays:` label. It reverses the repayment and is no deposit.
-- **Half each is an assumption** for ownership, as with refunds: the owners have not decided how money that is never repaid counts. Until they do, a payment meant as one owner's own contribution to the home should not be tagged `joint`; tag it `household` with its `share:` label, which credits the payer in full.
+An **advance** is a purchase paid from a personal account that the joint account should pay for (the `joint` tag). A **repayment** is a joint row that pays an owner back (the `repays:<name>` label). [advances.md](advances.md) is the one definition of both: what each does to spending, settlement, ownership, and cost lines, how they connect, how to record them, and the known gaps.
 
 ### Shares
 
-`owner_shares(tx, person_ids)` in `src/domain/splits.py` is the one computation of every row's per-person percentages: personal rows from payer and `payer_percentage`; an advance 50/50 (see "Advances and repayments"); a joint deposit (amount > 0) with a depositor 100/0 to the depositor; other joint rows from the `owner_shares` override, else 50/50. `share_amounts` splits an amount exactly: the first owner rounds half-up, the second takes the remainder, so shares always sum to the amount. Every reader uses these; personal figures are unchanged. Transfer- and income-kind rows have no shares, except a joint deposit with a depositor, which is the depositor's. Listed rows get their shares once, in the application (`row_shares` in `src/application/use_cases/_shared/transaction_reads.py`); a row whose payer, depositor, or owners are not the couple lists with no shares and logs a warning instead of failing the read. The Read API (`docs/ext-api.md`) gives every row its split, transfer and income rows included, through `ledger_shares` in the same module: amounts carry the row's sign (`signed_share_amounts`), so they sum to the row's amount.
+`owner_shares(tx, person_ids)` in `src/domain/splits.py` is the one computation of every row's per-person percentages: personal rows from payer and `payer_percentage`; an advance 50/50 (see [advances.md](advances.md)); a joint deposit (amount > 0) with a depositor 100/0 to the depositor; other joint rows from the `owner_shares` override, else 50/50. `share_amounts` splits an amount exactly: the first owner rounds half-up, the second takes the remainder, so shares always sum to the amount. Every reader uses these; personal figures are unchanged. Transfer- and income-kind rows have no shares, except a joint deposit with a depositor, which is the depositor's. Listed rows get their shares once, in the application (`row_shares` in `src/application/use_cases/_shared/transaction_reads.py`); a row whose payer, depositor, or owners are not the couple lists with no shares and logs a warning instead of failing the read. The Read API (`docs/ext-api.md`) gives every row its split, transfer and income rows included, through `ledger_shares` in the same module: amounts carry the row's sign (`signed_share_amounts`), so they sum to the row's amount.
 
 ### Sources and pots
 
