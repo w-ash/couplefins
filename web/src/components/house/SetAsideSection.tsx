@@ -3,6 +3,10 @@ import type {
   OwnerDepositsResponse,
   SetAsideSectionResponse,
 } from "@/api/generated/model";
+import {
+  type AmountColumn,
+  OwnerAmountsTable,
+} from "@/components/house/OwnerAmountsTable";
 import { Section, SectionEmpty } from "@/components/Section";
 import { cn } from "@/lib/cn";
 import {
@@ -12,7 +16,7 @@ import {
   formatDate,
   formatSignedCurrency,
 } from "@/lib/format";
-import { forOwner, type Owner } from "@/lib/house";
+import type { Owner } from "@/lib/house";
 import {
   amountCellClass,
   amountHeaderCellClass,
@@ -29,11 +33,7 @@ const NO_BANK_BALANCE = (
 );
 
 /** The deposit columns; a phone shows the own and gift parts under the owner instead. */
-const DEPOSIT_COLUMNS: {
-  label: string;
-  value: (d: OwnerDepositsResponse) => number;
-  className?: string;
-}[] = [
+const DEPOSIT_COLUMNS: AmountColumn<OwnerDepositsResponse>[] = [
   { label: "Own", value: (d) => d.own_deposits, className: wideOnlyClass },
   { label: "Gift", value: (d) => d.gift_deposits, className: wideOnlyClass },
   { label: "Share of payments", value: (d) => d.share_of_payments },
@@ -156,56 +156,21 @@ export function SetAsideSection({
           >
             Deposits
           </h3>
-          <div className="overflow-x-auto">
-            <table aria-labelledby="house-deposits" className="w-full text-sm">
-              <thead>
-                <tr className={tableHeaderRowClass}>
-                  <th scope="col" className={headerCellClass}>
-                    Owner
-                  </th>
-                  {DEPOSIT_COLUMNS.map((c) => (
-                    <th
-                      key={c.label}
-                      scope="col"
-                      className={cn(amountHeaderCellClass, c.className)}
-                    >
-                      {c.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {owners.map((o) => {
-                  const d = forOwner(setAside.owners, o.id);
-                  return (
-                    d && (
-                      <tr key={o.id} className="border-b border-border-muted">
-                        <td className={cellClass}>
-                          {o.name}
-                          <p className={phoneNoteClass}>
-                            {dotted(
-                              ...PHONE_COLUMNS.map(
-                                (c) =>
-                                  `${c.label} ${formatCurrency(c.value(d))}`,
-                              ),
-                            )}
-                          </p>
-                        </td>
-                        {DEPOSIT_COLUMNS.map((c) => (
-                          <td
-                            key={c.label}
-                            className={cn(amountCellClass, c.className)}
-                          >
-                            {formatCurrency(c.value(d))}
-                          </td>
-                        ))}
-                      </tr>
-                    )
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <OwnerAmountsTable
+            labelledBy="house-deposits"
+            columns={DEPOSIT_COLUMNS}
+            entries={setAside.owners}
+            owners={owners}
+            note={(d) => (
+              <p className={phoneNoteClass}>
+                {dotted(
+                  ...PHONE_COLUMNS.map(
+                    (c) => `${c.label} ${formatCurrency(c.value(d))}`,
+                  ),
+                )}
+              </p>
+            )}
+          />
         </>
       )}
     </Section>

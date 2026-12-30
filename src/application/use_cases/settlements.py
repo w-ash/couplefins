@@ -35,6 +35,7 @@ from src.application.use_cases._shared.settlement_records import (
 from src.application.use_cases._shared.transaction_reads import fetch_payer_rows
 from src.application.use_cases._shared.upload_status import load_upload_statuses
 from src.domain import settlement_matching
+from src.domain.advances import with_advance_split
 from src.domain.constants import CoupleDefaults
 from src.domain.entities.settlement import Settlement
 from src.domain.entities.settlement_transaction_link import SettlementTransactionLink
@@ -86,11 +87,12 @@ async def _link_legs(
 async def _set_settlement_flag(
     uow: UnitOfWorkProtocol, rows: Iterable[Transaction], value: bool
 ) -> None:
-    """Set `is_settlement` to `value` on each row that differs."""
+    """Set `is_settlement` to `value` on each row that differs. A row tagged
+    `joint` is an advance again once it is no settlement."""
     for tx in rows:
         if tx.is_settlement != value:
             await uow.transactions.update_mutable_fields(
-                evolve(tx, is_settlement=value)
+                with_advance_split(evolve(tx, is_settlement=value))
             )
 
 

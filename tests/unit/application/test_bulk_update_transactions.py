@@ -639,3 +639,53 @@ async def test_the_depositor_must_be_one_of_the_couple() -> None:
                 transaction_ids=[joint.id], depositor_person_id=uuid.uuid4()
             ),
         )
+
+
+# --- Rows tagged joint: the joint account pays, so there is no payer split ---
+
+
+@pytest.mark.parametrize(
+    ("tags", "change", "reason"),
+    [
+        (("joint",), {"payer_percentage": 50}, "no payer split"),
+        (("joint",), {"household": False}, "always household"),
+        ((), {"tags": ("joint",), "payer_percentage": 50}, "no payer split"),
+    ],
+)
+async def test_a_row_tagged_joint_refuses_a_split(
+    tags: tuple[str, ...], change: dict[str, object], reason: str
+) -> None:
+    uow = make_mock_uow()
+    tx = make_transaction(tags=tags, payer_percentage=100)
+    uow.transactions.get_by_ids.return_value = [tx]
+
+    with pytest.raises(ValidationError, match=reason):
+        await bulk_update_transactions(uow, _make_command([tx.id], **change))
+
+
+async def test_removing_the_joint_tag_and_setting_a_split_together() -> None:
+    uow = make_mock_uow()
+    tx = make_transaction(tags=("joint",), payer_percentage=100)
+    uow.transactions.get_by_ids.return_value = [tx]
+
+    await bulk_update_transactions(
+        uow, _make_command([tx.id], tags=("shared",), payer_percentage=50)
+    )
+
+    saved = uow.transactions.update_mutable_fields.call_args[0][0]
+    assert (saved.tags, saved.payer_percentage) == (("shared",), 50)
+
+
+async def test_a_repays_label_is_checked_as_it_is_stored() -> None:
+    uow = make_mock_uow(persons=[ALICE, BOB])
+    tx = make_transaction(joint=True, tags=())
+    uow.transactions.get_by_ids.return_value = [tx]
+
+    await bulk_update_transactions(uow, _make_command([tx.id], tags=("Repays:Bob",)))
+
+    saved = uow.transactions.update_mutable_fields.call_args[0][0]
+    assert saved.tags == ("repays:bob",)
+    with pytest.raises(ValidationError, match="names nobody"):
+        await bulk_update_transactions(
+            uow, _make_command([tx.id], tags=("Repays:Carol",))
+        )

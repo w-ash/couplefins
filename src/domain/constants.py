@@ -17,9 +17,12 @@ SHARED_TAGS: Final = frozenset({"shared", "split"})
 SPLIT_TAG_PATTERN: Final = re.compile(r"^s(\d{1,3})$")
 HOUSEHOLD_TAG: Final = "household"
 SETTLEMENT_TAG: Final = "settlement"
+# An advance: a personal row that the joint account should pay for
+# (src/domain/advances.py). It wins over every split tag on the row.
+ADVANCE_TAG: Final = "joint"
 
 # Tags that are never treated as person names during spotted detection.
-RESERVED_TAGS: Final = SHARED_TAGS | {HOUSEHOLD_TAG, SETTLEMENT_TAG}
+RESERVED_TAGS: Final = SHARED_TAGS | {HOUSEHOLD_TAG, SETTLEMENT_TAG, ADVANCE_TAG}
 
 
 # Namespaces of the labels (namespaced tags, see src/domain/tags.py) that
@@ -37,6 +40,9 @@ SOURCE_GIFT: Final = "gift"
 SHARE_TAG_PREFIX: Final = "share:"
 # The loan a payment row pays (src/domain/loans.py): `loan:<slug>`.
 LOAN_TAG_PREFIX: Final = "loan:"
+# The person whose advances a joint row repays (src/domain/advances.py):
+# `repays:<name>`.
+REPAYS_TAG_PREFIX: Final = "repays:"
 # The plan model's area a payment pays toward (rule 4: one area per payment).
 AREA_TAG_PREFIX: Final = "area:"
 # A hand-entered contribution (one that passed through no imported account):

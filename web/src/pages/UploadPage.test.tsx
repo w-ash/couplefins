@@ -82,6 +82,7 @@ const previewResponseAllNew = {
   changed_transactions: [],
   removed_transactions: [],
   unmapped_categories: [],
+  uncounted_advances: [],
 };
 
 const previewResponseNothingNew = {
@@ -91,6 +92,7 @@ const previewResponseNothingNew = {
   changed_transactions: [],
   removed_transactions: [],
   unmapped_categories: [],
+  uncounted_advances: [],
 };
 
 const previewResponseWithRemovals = {
@@ -109,6 +111,7 @@ const previewResponseWithRemovals = {
     },
   ],
   unmapped_categories: [],
+  uncounted_advances: [],
 };
 
 const previewResponseWithChanges = {
@@ -145,6 +148,7 @@ const previewResponseWithChanges = {
   ],
   removed_transactions: [],
   unmapped_categories: [],
+  uncounted_advances: [],
 };
 
 const VALID_CSV_CONTENT =
@@ -288,6 +292,42 @@ describe("UploadPage", () => {
     expect(await screen.findByText("Gone 7")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /more/ })).toBeNull();
   });
+
+  it.each([
+    ["new rows", previewResponseAllNew],
+    ["nothing new", previewResponseNothingNew],
+  ])(
+    "warns of joint purchases that count nowhere, with %s",
+    async (_, base) => {
+      server.use(
+        http.post("/api/v1/uploads/preview", () =>
+          HttpResponse.json({
+            ...base,
+            uncounted_advances: [
+              {
+                date: "2026-01-15",
+                merchant: "Appliance Store",
+                category: "Credit Card Payment",
+                amount: -900,
+                household: true,
+                payer_percentage: 100,
+                is_joint: false,
+              },
+            ],
+          }),
+        ),
+      );
+      renderWithProviders(<UploadPage />);
+      setFileAndSubmit();
+
+      const title = await screen.findByText(
+        "1 joint purchase won't count as spending",
+      );
+      expect(title.closest('[role="status"]')).toHaveTextContent(
+        /Appliance Store.*Credit Card Payment/,
+      );
+    },
+  );
 
   it("shows nothing-to-import message when all unchanged", async () => {
     server.use(

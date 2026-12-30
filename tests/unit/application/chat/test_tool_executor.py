@@ -513,7 +513,7 @@ async def test_get_house_summary_reports_only_the_real_sections(stub: Stub) -> N
 
     house = GetHouseResult(
         figures=example_house(ALICE.id, BOB.id),
-        example_sections=HOUSE_SECTIONS - {"put_in", "shares", "set_aside"},
+        example_sections=HOUSE_SECTIONS - {"put_in", "shares", "set_aside", "advances"},
         asset=make_co_owned_asset(
             name="Home", qualifying_kinds=frozenset({"repair", "closing"})
         ),
@@ -554,6 +554,7 @@ async def test_get_house_summary_reports_only_the_real_sections(stub: Stub) -> N
         set_aside["difference"],
     ) == (26980.0, 26830.0, "2026-09-30", -150.0)
     assert set_aside["unspent_deposits"] == {"Alice": 15760.0, "Bob": 11220.0}
+    assert result["joint_account_owes"] == {"Alice": 260.0, "Bob": 145.0}
 
 
 async def test_get_house_summary_reports_loans_and_obligations_once_real(

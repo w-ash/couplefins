@@ -16,12 +16,19 @@ from src.application.use_cases._shared.finalization import (
     assert_months_open,
     months_of,
 )
+from src.application.use_cases._shared.reconciliation_context import (
+    load_reconciliation_context,
+)
 from src.application.use_cases._shared.transactions import (
     classify_against_existing,
     delete_transactions_with_links,
     parse_file,
 )
-from src.domain.categories import find_all_unmapped_categories, find_new_categories
+from src.domain.advances import is_uncounted_advance
+from src.domain.categories import (
+    find_all_unmapped_categories,
+    find_new_categories,
+)
 from src.domain.dedup import ClassifiedTransaction, FieldDiff
 from src.domain.entities.account import Account
 from src.domain.entities.category import Category
@@ -105,6 +112,8 @@ class PreviewCsvResult:
     removed_transactions: list[PreviewTransaction]
     skipped_adjustment_count: int
     unmapped_categories: list[str]
+    # Advances in a category that is no spending: neither spending nor owed.
+    uncounted_advances: list[PreviewTransaction]
 
 
 def _to_preview(tx: Transaction) -> PreviewTransaction:
@@ -140,8 +149,9 @@ async def preview_csv(
         uow, command.data, command.person_id, _SENTINEL_UPLOAD_ID
     )
     incoming = parsed.transactions
+    ctx = await load_reconciliation_context(uow)
     unmapped = find_all_unmapped_categories(
-        await uow.categories.get_all(), {tx.category for tx in incoming}
+        ctx.categories, {tx.category for tx in incoming}
     )
     classified, existing, removed = await classify_against_existing(
         incoming, command.person_id, accounts, uow
@@ -178,6 +188,11 @@ async def preview_csv(
         removed_transactions=[_to_preview(tx) for tx in removed],
         skipped_adjustment_count=parsed.skipped_adjustment_count,
         unmapped_categories=unmapped,
+        uncounted_advances=[
+            _to_preview(tx)
+            for tx in incoming
+            if is_uncounted_advance(tx, ctx.non_spending_categories)
+        ],
     )
 
 

@@ -340,36 +340,55 @@ async def test_house_rows_read_each_row_once_through_the_date() -> None:
         category="Credit Card Payment", tags=("share:closing",), is_excluded=True
     )
     paydown = make_transaction(tags=("loan:mortgage",))
+    advance = make_transaction(tags=("joint",))
+    # The query matches a prefix, so it also returns other tags like this one.
+    other = make_transaction(tags=("joint dinner",))
+    # The advance it repays carries the credit and the loan payment.
+    repayment = make_transaction(
+        joint=True, tags=("repays:alice", "share:repair", "loan:mortgage")
+    )
     uow.transactions.get_by_account_ids.return_value = [
         deposit,
         premium,
         payment,
         later,
+        repayment,
     ]
-    uow.transactions.get_by_tag_prefixes.return_value = [wire, paydown]
+    uow.transactions.get_by_tag_prefixes.return_value = [
+        wire,
+        paydown,
+        advance,
+        other,
+    ]
 
     rows = await fetch_house_rows(uow, [joint_id], date(2026, 1, 31), with_asset=True)
 
-    assert rows.joint == [deposit, premium, payment]
+    assert rows.joint == [deposit, premium, payment, repayment]
     assert rows.shares == [premium, payment, wire]
     assert rows.loans == [payment, paydown]
+    assert rows.advances == [advance]
     uow.transactions.get_by_tag_prefixes.assert_awaited_once_with(
-        ("share:", "loan:"), excluding_account_ids=[joint_id]
+        ("joint", "share:", "loan:"), excluding_account_ids=[joint_id]
     )
     uow.categories.get_all.assert_not_called()
 
 
-async def test_house_rows_without_the_asset_read_no_labelled_rows() -> None:
+async def test_house_rows_without_the_asset_read_only_the_advances() -> None:
     uow = make_mock_uow()
     premium = make_transaction(joint=True, tags=("share:insurance", "loan:mortgage"))
+    advance = make_transaction(tags=("joint", "share:repair"))
     uow.transactions.get_by_account_ids.return_value = [premium]
+    uow.transactions.get_by_tag_prefixes.return_value = [advance]
 
     rows = await fetch_house_rows(
         uow, [premium.account_id], date(2026, 12, 31), with_asset=False
     )
 
     assert (rows.joint, rows.shares, rows.loans) == ([premium], [], [])
-    uow.transactions.get_by_tag_prefixes.assert_not_called()
+    assert rows.advances == [advance]
+    uow.transactions.get_by_tag_prefixes.assert_awaited_once_with(
+        ("joint",), excluding_account_ids=[premium.account_id]
+    )
 
 
 async def test_labelled_rows_are_every_row_in_the_namespace() -> None:

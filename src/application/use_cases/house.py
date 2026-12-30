@@ -27,13 +27,14 @@ from src.application.use_cases._shared.transaction_reads import (
     row_shares,
 )
 from src.application.use_cases._shared.transactions import joint_accounts
+from src.domain.advances import compute_advances
 from src.domain.capital import capital_accounts
 from src.domain.constants import LINE_TAG_PREFIX
 from src.domain.entities.account import Account
 from src.domain.entities.category_group import GroupKind
 from src.domain.entities.co_owned_asset import ContributionKind, CoOwnedAsset
 from src.domain.entities.transaction import Transaction
-from src.domain.filters import depositor_of
+from src.domain.filters import depositor_of, row_kind
 from src.domain.house import (
     ActivityKind,
     ActivityRow,
@@ -158,7 +159,7 @@ def _activity_row(
         date=tx.date,
         account_name=account_names.get(tx.account_id, tx.account),
         person_id=tx.depositor_person_id,
-        kind=_activity_kind(tx, ctx.category_kinds.get(tx.category)),
+        kind=_activity_kind(tx, row_kind(tx, ctx.category_kinds)),
         budget_line=tag_value(tx.tags, LINE_TAG_PREFIX),
         amount=tx.amount,
         shares=tuple(starmap(OwnerAmount, row_shares(tx, ctx).amounts.items())),
@@ -237,7 +238,7 @@ async def _real_sections(
     as_of: date,
 ) -> dict[str, object]:
     """The sections whose data exists, by field name, from the rows dated
-    through `as_of`: Set aside and Recent activity once a joint account or
+    through `as_of`: Set aside, Advances, and Recent activity once a joint account or
     the asset exists, and every other section once the asset does. Put in's
     unspent deposits are Set aside's."""
     rows = await fetch_house_rows(
@@ -247,6 +248,9 @@ async def _real_sections(
     pots = compute_pot_balances(rows.joint)
     real: dict[str, object] = {
         "set_aside": _set_aside(pots, funds, asset),
+        "advances": compute_advances(
+            (*rows.joint, *rows.advances), ctx.persons, ctx.non_spending_categories
+        ),
         "recent_activity": _recent_activity(rows.joint, ctx, joint),
     }
     if asset is not None:

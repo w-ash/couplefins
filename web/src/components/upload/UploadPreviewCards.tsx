@@ -4,11 +4,13 @@ import type {
   ChangedTransactionResponse,
   PreviewTransactionResponse,
 } from "@/api/generated/model";
+import { Banner } from "@/components/Banner";
 import { DisclosureButton } from "@/components/ExpandChevron";
 import { Section } from "@/components/Section";
 import { cn } from "@/lib/cn";
 import {
   amountColorClass,
+  dotted,
   formatCurrency,
   formatDate,
   formatSplit,
@@ -63,6 +65,41 @@ export function AdjustmentSkippedNote({
       {plural("adjustment row", count)} skipped (re-imported couplefins
       adjustments)
     </p>
+  );
+}
+
+/** Rows tagged `joint` in a transfer or income category, which would count nowhere. */
+export function UncountedAdvancesWarning({
+  rows,
+}: {
+  rows: PreviewTransactionResponse[];
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <Banner
+      tone="warning"
+      role="status"
+      title={`${plural("joint purchase", rows.length)} won't count as spending`}
+    >
+      <p>
+        {rows.length === 1 ? "Its category is" : "Their categories are"} a
+        transfer or income. Give each one a spending category in Monarch and
+        export again.
+      </p>
+      <ul className="mt-2 space-y-1">
+        {rows.map((tx, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static preview rows, never reordered
+          <li key={i}>
+            {dotted(
+              formatDate(tx.date),
+              tx.merchant,
+              formatCurrency(tx.amount),
+              tx.category,
+            )}
+          </li>
+        ))}
+      </ul>
+    </Banner>
   );
 }
 

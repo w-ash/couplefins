@@ -851,14 +851,16 @@ id.
 
 - `amount` is signed as imported: money out is negative.
 - `category_group` and `group_kind` (`expense`, `transfer`, `income`) are null for a
-  category not yet mapped. Only `expense` rows are spending; Settle Up and the budgets
+  category not yet mapped, except that `group_kind` is `transfer` on a repayment (a joint
+  row labelled `repays:<name>`) whatever its category. Only `expense` rows are spending; Settle Up and the budgets
   leave out `transfer` and `income` rows, and rows with `is_settlement` or
   `is_excluded`.
 - `payer_person_id` is null on a joint account's row. `depositor_person_id` is set only
   on a joint row (whose deposit it is).
 - `shares` is the row's split on every row, whatever its group kind, one entry per
   person, in no fixed order (match on `person_id`): a personal row splits between its payer
-  (`payer_percentage`) and the partner; a joint deposit with a depositor is the
+  (`payer_percentage`) and the partner; a personal row tagged `joint` (an advance, which
+  the joint account should repay) splits 50/50 whatever its `payer_percentage`; a joint deposit with a depositor is the
   depositor's alone; any other joint row splits by its owner shares, 50/50 by default.
   Percentages sum to 100. Each amount has the row's sign and the amounts sum to
   `amount` exactly (the payer's share, on a joint row the first person's, rounds

@@ -8,6 +8,7 @@ import type { ActivityRowResponse } from './activityRowResponse.ts';
 import type { CoOwnedAssetResponse } from './coOwnedAssetResponse.ts';
 import type { LoanResponse } from './loanResponse.ts';
 import type { ObligationResponse } from './obligationResponse.ts';
+import type { OwnerAdvancesResponse } from './ownerAdvancesResponse.ts';
 import type { PastLoanResponse } from './pastLoanResponse.ts';
 import type { PersonName } from './personName.ts';
 import type { PutInSectionResponse } from './putInSectionResponse.ts';
@@ -33,5 +34,6 @@ export interface HouseResponse {
   upcoming: ObligationResponse[];
   recent_paid: ObligationResponse[];
   set_aside: SetAsideSectionResponse;
+  advances: OwnerAdvancesResponse[];
   recent_activity: ActivityRowResponse[];
 }

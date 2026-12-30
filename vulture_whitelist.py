@@ -66,6 +66,7 @@ if TYPE_CHECKING:
 
     TransactionResponse.is_transfer  # response field — serialized, read by the web client
     TransactionResponse.is_income  # response field — serialized, read by the web client
+    TransactionResponse.is_advance  # response field — serialized, read by the web client
 
     # --- House records: read by name when HouseResponse validates from attributes;
     # the same-named response fields are serialized to JSON in GET /house ---
@@ -148,6 +149,7 @@ if TYPE_CHECKING:
     PreviewCsvResult.new_transactions
     PreviewCsvResult.changed_transactions
     PreviewCsvResult.removed_transactions
+    PreviewCsvResult.uncounted_advances
     UploadCsvResult.new_count
     UploadCsvResult.removed_count
     HistoryEntry.headline

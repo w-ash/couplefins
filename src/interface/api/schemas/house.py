@@ -144,6 +144,15 @@ class SetAsideSectionResponse(Response):
     owners: list[OwnerDepositsResponse]  # one per owner, in persons order
 
 
+class OwnerAdvancesResponse(Response):
+    """What the joint account owes one owner for their advances."""
+
+    person_id: UUID
+    advanced: MoneyField  # less refunds
+    repaid: MoneyField
+    owed: MoneyField  # advanced - repaid; negative when overpaid
+
+
 class ActivityRowResponse(Response):
     id: UUID
     date: datetime.date
@@ -273,6 +282,7 @@ class HouseResponse(Response):
     upcoming: list[ObligationResponse]  # unpaid, ascending by due
     recent_paid: list[ObligationResponse]  # paid, newest due first
     set_aside: SetAsideSectionResponse
+    advances: list[OwnerAdvancesResponse]  # one per owner, in persons order
     recent_activity: list[ActivityRowResponse]  # newest first
 
     @classmethod

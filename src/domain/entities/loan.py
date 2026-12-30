@@ -10,7 +10,6 @@ from datetime import date, datetime
 from decimal import Decimal
 import re
 from typing import Final, Literal, get_args
-import unicodedata
 from uuid import UUID
 
 from attrs import define, field
@@ -25,16 +24,7 @@ type LoanKind = _LoanKindValues
 LOAN_KINDS: tuple[LoanKind, ...] = get_args(_LoanKindValues)
 
 # Lowercase letters and digits, with one hyphen between words.
-_WORD: Final = re.compile(r"[a-z0-9]+")
-_SLUG: Final = re.compile(rf"{_WORD.pattern}(?:-{_WORD.pattern})*")
-
-
-def slugify(name: str) -> str:
-    """The slug of a loan's name: its letters and digits in lowercase ASCII,
-    each word joined to the next by one hyphen. Empty when the name holds
-    no letter or digit."""
-    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore")
-    return "-".join(_WORD.findall(ascii_name.decode().lower()))
+_SLUG: Final = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
 
 @define(frozen=True, slots=True)

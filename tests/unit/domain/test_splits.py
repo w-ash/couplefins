@@ -301,3 +301,31 @@ def test_person_share(
         payer_person_id=ALICE.id,
     )
     assert person_share(tx, viewer, COUPLE_IDS) == Decimal(expected)
+
+
+# --- Advances: one owner paid, the joint account should pay ---
+
+
+@pytest.mark.parametrize("payer", [ALICE.id, BOB.id])
+def test_an_advance_is_half_each_whoever_paid(payer: UUID) -> None:
+    tx = make_transaction(
+        payer_person_id=payer,
+        payer_percentage=100,
+        tags=("joint", "share:repair"),
+        amount=Decimal("-200.00"),
+    )
+
+    assert owner_shares(tx, COUPLE_IDS) == {ALICE.id: 50, BOB.id: 50}
+    # Capital credits read these, so a share: tag credits no one in full.
+    assert spent_share_amounts(tx, COUPLE_IDS) == {
+        ALICE.id: Decimal("100.00"),
+        BOB.id: Decimal("100.00"),
+    }
+
+
+def test_a_joint_accounts_row_keeps_its_owner_shares_when_tagged_joint() -> None:
+    tx = make_transaction(
+        joint=True, tags=("joint",), owner_shares={ALICE.id: 30, BOB.id: 70}
+    )
+
+    assert owner_shares(tx, COUPLE_IDS) == {ALICE.id: 30, BOB.id: 70}

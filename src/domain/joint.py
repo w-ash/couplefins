@@ -7,17 +7,22 @@ from uuid import UUID
 
 from attrs import evolve
 
+from src.domain.advances import with_advance_split
 from src.domain.constants import SplitDefaults
 from src.domain.entities.account import personal_account_id
 from src.domain.entities.person import Person
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import ValidationError
-from src.domain.filters import is_joint_row
+from src.domain.filters import is_advance_row, is_joint_row
 from src.domain.parsing.depositor import match_depositor
 from src.domain.splits import owner_shares
 
 # Why an edit or a link refuses a joint row, as `reject_joint_rows` reasons.
-NO_PAYER_SPLIT = "A joint-account row has no payer split — set its owner shares"
+_NO_PAYER_SPLIT = "A joint-account row has no payer split — set its owner shares"
+_ADVANCE_SPLIT = (
+    "The joint account pays for a row tagged joint, so it has no payer split — "
+    "remove the tag to split it"
+)
 NOT_A_SETTLEMENT_LEG = "A joint-account row cannot be a settlement leg"
 
 
@@ -25,6 +30,15 @@ def reject_joint_rows(transactions: Iterable[Transaction], reason: str) -> None:
     """Raise ValidationError(reason) if any row is a joint account's."""
     if any(is_joint_row(tx) for tx in transactions):
         raise ValidationError(reason)
+
+
+def reject_rows_without_payer_split(transactions: Iterable[Transaction]) -> None:
+    """Raise ValidationError if any row takes no payer split: a joint
+    account's row, or one that the joint account should pay for."""
+    rows = list(transactions)
+    reject_joint_rows(rows, _NO_PAYER_SPLIT)
+    if any(map(is_advance_row, rows)):
+        raise ValidationError(_ADVANCE_SPLIT)
 
 
 def as_joint_row(
@@ -62,17 +76,19 @@ def as_joint_row(
 def as_personal_row(tx: Transaction, uploader: UUID) -> Transaction:
     """Return a joint row as its uploader's personal row: paid by them,
     household, and unsplit unless its owner shares carry a split back to the
-    uploader's percentage."""
-    return evolve(
-        tx,
-        account_id=personal_account_id(uploader, tx.account),
-        payer_person_id=uploader,
-        payer_percentage=(
-            tx.owner_shares[uploader]
-            if tx.owner_shares is not None
-            else SplitDefaults.MAX_PAYER_PERCENTAGE
-        ),
-        household=True,
-        owner_shares=None,
-        depositor_person_id=None,
+    uploader's percentage. An advance is unsplit."""
+    return with_advance_split(
+        evolve(
+            tx,
+            account_id=personal_account_id(uploader, tx.account),
+            payer_person_id=uploader,
+            payer_percentage=(
+                tx.owner_shares[uploader]
+                if tx.owner_shares is not None
+                else SplitDefaults.MAX_PAYER_PERCENTAGE
+            ),
+            household=True,
+            owner_shares=None,
+            depositor_person_id=None,
+        )
     )

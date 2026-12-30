@@ -12,7 +12,7 @@ from src.application.use_cases.reconciliation import (
 from src.domain.entities.category_group import GroupKind
 from src.domain.entities.reconciliation_period import ReconciliationPeriod
 from src.domain.entities.transaction import Transaction
-from src.domain.filters import is_joint_row
+from src.domain.filters import is_advance_row, is_joint_row, row_kind
 from src.interface.api.schemas.types import MoneyField, Month, Response, Year
 
 
@@ -113,7 +113,8 @@ class TransactionResponse(BaseModel):
     is_income: bool
     original_date: datetime.date | None
     original_amount: MoneyField | None
-    is_joint: bool
+    is_joint: bool  # in a joint account; false on an advance
+    is_advance: bool  # paid by one owner, for the joint account to repay
     # Each person's percentage of the row, resolved (personal: payer and
     # partner; joint: a deposit's depositor, else the override or 50/50).
     # Empty on a transfer or income row other than a joint deposit.
@@ -130,7 +131,7 @@ class TransactionResponse(BaseModel):
     def from_domain(
         cls, tx: Transaction, kind: GroupKind | None, shares: TransactionShares
     ) -> TransactionResponse:
-        """The row as listed; `kind` is its category's group kind, if mapped."""
+        """The row as listed; `kind` is its kind (`row_kind`), if known."""
         return cls(
             id=tx.id,
             date=tx.date,
@@ -150,6 +151,7 @@ class TransactionResponse(BaseModel):
             original_date=tx.original_date,
             original_amount=tx.original_amount,
             is_joint=is_joint_row(tx),
+            is_advance=is_advance_row(tx),
             shares=dict(shares.percentages),
             share_amounts=dict(shares.amounts),
             owner_shares=None if tx.owner_shares is None else dict(tx.owner_shares),
@@ -212,7 +214,7 @@ class ReconciliationResponse(BaseModel):
             "transaction_count": summary.transaction_count,
             "transactions": [
                 TransactionResponse.from_domain(
-                    tx, result.category_kinds.get(tx.category), result.shares[tx.id]
+                    tx, row_kind(tx, result.category_kinds), result.shares[tx.id]
                 )
                 for tx in result.transactions
             ],

@@ -13,6 +13,8 @@ from itertools import starmap
 from typing import Concatenate, Protocol, cast, get_args
 from uuid import UUID
 
+from attrs import evolve
+
 from src.application.chat.pending_actions import Commit, propose
 from src.application.chat.persons import name_of, person_named
 from src.application.chat.protocols import ToolContext
@@ -125,6 +127,7 @@ from src.application.use_cases.transactions import (
     TagAction,
     apply_bulk_tag_changes,
     apply_bulk_transaction_updates,
+    changed_tags,
     get_tags,
     get_transaction_edits,
     search_transactions,
@@ -148,7 +151,7 @@ from src.domain.house import (
     SetAsideSection,
     SharesSection,
 )
-from src.domain.joint import NO_PAYER_SPLIT, reject_joint_rows
+from src.domain.joint import reject_rows_without_payer_split
 from src.domain.ledger import MonthKey, SettlementLedger
 from src.domain.money import parse_money
 from src.domain.months import assert_month_key, month_bounds, month_label, month_of
@@ -664,6 +667,10 @@ async def handle_get_house_summary(
         summary["put_in"] = _put_in_summary(figures.put_in, ctx.persons)
     if "set_aside" in real:
         summary["set_aside"] = _set_aside_summary(figures.set_aside, ctx.persons)
+    if "advances" in real:
+        summary["joint_account_owes"] = _by_person(
+            figures.advances, ctx.persons, lambda a: a.owed
+        )
     if "loans" in real:
         summary["loans"] = [_loan_summary(loan, ctx.persons) for loan in figures.loans]
     if "past_loans" in real:
@@ -1156,7 +1163,7 @@ async def handle_update_transaction_split(
     async def _fetch(uow: UnitOfWorkProtocol) -> list[dict[str, object]]:
         by_id = await _fetch_transactions(uow, [e.transaction_id for e in entries])
         await assert_months_open(uow, months_of(by_id.values()))
-        reject_joint_rows(by_id.values(), NO_PAYER_SPLIT)
+        reject_rows_without_payer_split(by_id.values())
         rows: list[dict[str, object]] = []
         for entry in entries:
             tx = by_id[entry.transaction_id]
@@ -1255,22 +1262,42 @@ def _row_updates(
     return updates
 
 
+def _tag_command(
+    ids: list[UUID], editor: UUID, changes: dict[str, object]
+) -> BulkModifyTagsCommand | None:
+    """The command for the proposal's tag change, if it has one."""
+    if "tags" not in changes:
+        return None
+    tag_info = cast(dict[str, object], changes["tags"])
+    return BulkModifyTagsCommand(
+        transaction_ids=ids,
+        action=TagAction(cast(str, tag_info["action"])),
+        tags=cast(list[str], tag_info["values"]),
+        edited_by_person_id=editor,
+    )
+
+
+def _with_new_tags(
+    rows: Iterable[Transaction], command: BulkModifyTagsCommand | None
+) -> list[Transaction]:
+    """The rows as the tag change leaves them: it applies before the field
+    changes, and a tag decides whether a row takes a split."""
+    if command is None:
+        return list(rows)
+    return [
+        evolve(tx, tags=changed_tags(tx.tags, command.action, command.tags))
+        for tx in rows
+    ]
+
+
 def _bulk_commit(
     ids: list[UUID],
     editor: UUID,
     changes: dict[str, object],
     joint: dict[str, FieldValue],
+    tag_command: BulkModifyTagsCommand | None,
 ) -> Commit:
     """Apply the tag and field changes in one unit of work."""
-    tag_command: BulkModifyTagsCommand | None = None
-    if "tags" in changes:
-        tag_info = cast(dict[str, object], changes["tags"])
-        tag_command = BulkModifyTagsCommand(
-            transaction_ids=ids,
-            action=TagAction(cast(str, tag_info["action"])),
-            tags=cast(list[str], tag_info["values"]),
-            edited_by_person_id=editor,
-        )
     fields = {
         **{k: v for k, v in changes.items() if k not in _NOT_FIELDS},
         **joint,
@@ -1354,6 +1381,7 @@ async def handle_bulk_update_transactions(
         raise ToolExecutionError("No changes specified")
 
     joint_changes, joint_parts = _resolve_joint_changes(changes, ctx.persons)
+    tag_command = _tag_command(transaction_ids, ctx.current_user.id, changes)
 
     # Validate every transaction exists + check finalization in one UoW, and
     # reject what the use case would reject at confirm time.
@@ -1362,7 +1390,7 @@ async def handle_bulk_update_transactions(
         await assert_months_open(uow, months_of(by_id.values()))
         validate_bulk_changes(
             _row_updates(changes, joint_changes),
-            by_id.values(),
+            _with_new_tags(by_id.values(), tag_command),
             [p.id for p in ctx.persons],
         )
         if "category" in changes:
@@ -1380,7 +1408,9 @@ async def handle_bulk_update_transactions(
         tool_input,
         description,
         {"count": count, "changes": changes},
-        _bulk_commit(transaction_ids, ctx.current_user.id, changes, joint_changes),
+        _bulk_commit(
+            transaction_ids, ctx.current_user.id, changes, joint_changes, tag_command
+        ),
         tool="bulk_update_transactions",
     )
 

@@ -14,4 +14,5 @@ export interface PreviewUploadResponse {
   removed_transactions: PreviewTransactionResponse[];
   skipped_adjustment_count: number;
   unmapped_categories: string[];
+  uncounted_advances: PreviewTransactionResponse[];
 }

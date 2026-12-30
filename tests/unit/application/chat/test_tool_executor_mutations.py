@@ -288,6 +288,31 @@ async def test_bulk_update_payer_percentage_out_of_range_raises(
         )
 
 
+@pytest.mark.parametrize(
+    ("tags", "action", "refused"),
+    [(("joint",), "remove", False), ((), "add", True)],
+)
+async def test_bulk_update_judges_a_split_by_the_tags_the_change_leaves(
+    uow: AsyncMock, tags: tuple[str, ...], action: str, refused: bool
+) -> None:
+    tx = make_transaction(tags=tags, payer_percentage=100)
+    uow.transactions.get_by_ids.return_value = [tx]
+    request = {
+        "transaction_ids": [str(tx.id)],
+        "changes": {
+            "payer_percentage": 50,
+            "tags": {"action": action, "values": ["Joint"]},
+        },
+    }
+
+    if refused:
+        with pytest.raises(ValidationError, match="no payer split"):
+            await execute_tool("bulk_update_transactions", request, CTX)
+    else:
+        result = await execute_tool("bulk_update_transactions", request, CTX)
+        assert result["status"] == "pending_confirmation"
+
+
 # --- bulk_update_transactions: joint rows (US-JOINT-1, US-JOINT-2) ---
 
 

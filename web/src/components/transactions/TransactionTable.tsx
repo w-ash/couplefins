@@ -341,7 +341,8 @@ function TransactionRow({
   onCancel: () => void;
 }) {
   const strike = tx.is_excluded && "line-through";
-  const split = tx.is_joint ? "—" : formatSplit(tx.payer_percentage);
+  const hasPayerSplit = !tx.is_joint && !tx.is_advance;
+  const split = hasPayerSplit ? formatSplit(tx.payer_percentage) : "—";
   const depositor =
     tx.depositor_person_id && lookups.personNames.get(tx.depositor_person_id);
   // One tint at a time: a fresh save, then the open editor, then a settlement leg.
@@ -426,7 +427,7 @@ function TransactionRow({
           </span>
           <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground sm:hidden">
             <PayerBadge tx={tx} lookups={lookups} />
-            {!tx.is_joint && <span className="tabular-nums">{split}</span>}
+            {hasPayerSplit && <span className="tabular-nums">{split}</span>}
           </span>
         </td>
         <td
@@ -462,7 +463,14 @@ function TransactionRow({
               )}
             </span>
           ) : (
-            <PayerBadge tx={tx} lookups={lookups} />
+            <span className="flex flex-col items-start gap-0.5">
+              <PayerBadge tx={tx} lookups={lookups} />
+              {tx.is_advance && (
+                <span className="text-xs text-muted-foreground">
+                  Joint account pays
+                </span>
+              )}
+            </span>
           )}
         </td>
         <td className={cn(amountCellClass, amountColorClass(tx.amount))}>

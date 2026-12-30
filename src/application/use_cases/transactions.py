@@ -7,7 +7,7 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
-from attrs import define, field
+from attrs import define, evolve, field
 
 from src.application.use_cases._shared.command_validators import (
     Scope,
@@ -31,13 +31,14 @@ from src.application.use_cases._shared.transaction_reads import (
     fetch_listed_rows,
     fetch_scoped_rows,
 )
+from src.domain.advances import check_repays_labels, with_advance_split
 from src.domain.entities.import_event import ImportEvent
 from src.domain.entities.transaction import Transaction
 from src.domain.entities.transaction_edit import TransactionEdit, edit_row
 from src.domain.exceptions import ValidationError
-from src.domain.filters import is_joint_row
+from src.domain.filters import is_advance_row, is_joint_row
 from src.domain.formatting import FieldValue
-from src.domain.joint import NO_PAYER_SPLIT, reject_joint_rows
+from src.domain.joint import reject_joint_rows, reject_rows_without_payer_split
 from src.domain.months import month_bounds, month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.split_rules import check_owner_shares, check_payer_percentage
@@ -129,11 +130,14 @@ def validate_bulk_changes(
     """Reject a change a row's account does not allow.
 
     A joint row has no payer: its split is its owner shares, and it is
-    always household. Only a joint row has a depositor or owner shares,
+    always household. A row tagged `joint` has no payer split either and is
+    household too. Only a joint row has a depositor or owner shares,
     and they name the couple. The chat assistant runs this check when it
     proposes a change, and the use case again when it applies one.
     """
     rows = list(transactions)
+    if "tags" in updates:
+        rows = [evolve(tx, tags=updates["tags"]) for tx in rows]
     if any(f in updates for f in _JOINT_ONLY_FIELDS) and not all(
         map(is_joint_row, rows)
     ):
@@ -141,9 +145,11 @@ def validate_bulk_changes(
             "Only a joint-account row has a depositor or owner shares"
         )
     if "payer_percentage" in updates:
-        reject_joint_rows(rows, NO_PAYER_SPLIT)
+        reject_rows_without_payer_split(rows)
     if updates.get("household") is False:
         reject_joint_rows(rows, "A joint-account row is always household")
+        if any(map(is_advance_row, rows)):
+            raise ValidationError("A row tagged joint is always household")
     depositor = updates.get("depositor_person_id")
     if depositor is not None and depositor not in couple:
         raise ValidationError(f"Depositor {depositor} is not one of the couple")
@@ -186,7 +192,9 @@ async def _apply_row_changes(
     updated: list[Transaction] = []
     edits: list[TransactionEdit] = []
     for tx, values in changes:
-        row, row_edits = edit_row(tx, values, at=now, editor=editor)
+        row, row_edits = edit_row(
+            tx, with_advance_split(evolve(tx, **values)), at=now, editor=editor
+        )
         if row_edits:
             updated.append(row)
             edits.extend(row_edits)
@@ -208,8 +216,10 @@ async def apply_bulk_transaction_updates(
     _validate_command(command, updates)
 
     transactions = await _open_rows(uow, command.transaction_ids)
-    couple = [p.id for p in await uow.persons.get_all()]
-    validate_bulk_changes(updates, transactions.values(), couple)
+    persons = await uow.persons.get_all()
+    validate_bulk_changes(updates, transactions.values(), [p.id for p in persons])
+    if isinstance(tags := updates.get("tags"), tuple):
+        as_validation_error(check_repays_labels, tags, persons)
 
     new_date = updates.get("date")
     if (
@@ -249,9 +259,12 @@ class BulkModifyTagsCommand:
     edited_by_person_id: UUID | None = None
 
 
-def _changed_tags(
+def changed_tags(
     existing: tuple[str, ...], action: TagAction, tags: list[str]
 ) -> tuple[str, ...]:
+    """The tags a row has after the action. The new tags are lowercased, as
+    stored tags are."""
+    tags = [t.lower() for t in tags]
     match action:
         case TagAction.ADD:
             return tuple(dict.fromkeys([*existing, *tags]))
@@ -274,12 +287,13 @@ async def apply_bulk_tag_changes(
         raise ValidationError("At least one tag is required")
 
     transactions = await _open_rows(uow, command.transaction_ids)
-    tags = [t.lower() for t in command.tags]
+    persons = await uow.persons.get_all()
     changes: list[tuple[Transaction, Mapping[str, FieldValue]]] = []
     for tx_id in command.transaction_ids:
         tx = transactions[tx_id]
-        new_tags = _changed_tags(tx.tags, command.action, tags)
+        new_tags = changed_tags(tx.tags, command.action, command.tags)
         check_area_tags(new_tags)
+        as_validation_error(check_repays_labels, new_tags, persons)
         changes.append((tx, {"tags": new_tags}))
     updated, _ = await _apply_row_changes(
         uow, changes, editor=command.edited_by_person_id
@@ -315,7 +329,7 @@ async def update_transaction_splits(
         as_validation_error(check_payer_percentage, entry.payer_percentage)
 
     transactions = await _open_rows(uow, [entry.transaction_id for entry in splits])
-    reject_joint_rows(transactions.values(), NO_PAYER_SPLIT)
+    reject_rows_without_payer_split(transactions.values())
     _, edits = await _apply_row_changes(
         uow,
         (

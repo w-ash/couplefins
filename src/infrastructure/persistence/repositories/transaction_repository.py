@@ -16,7 +16,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
-from src.domain.constants import SplitDefaults
+from src.domain.constants import REPAYS_TAG_PREFIX, SplitDefaults
 from src.domain.entities.transaction import Transaction
 from src.infrastructure.persistence.models.transaction_model import TransactionModel
 from src.infrastructure.persistence.repositories.base import (
@@ -356,17 +356,37 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
         await self._session.execute(update(TransactionModel), params)
         await self._session.flush()
 
+    @staticmethod
+    def _tag_prefix_filter(prefixes: Sequence[str]) -> ColumnElement[bool]:
+        """A row with a tag that starts with one of `prefixes`."""
+        tag = (
+            func
+            .jsonb_array_elements_text(TransactionModel.tags)
+            .table_valued("value")
+            .alias("tag")
+        )
+        return exists(
+            select(1)
+            .select_from(tag)
+            .where(or_(*(tag.c.value.startswith(p, autoescape=True) for p in prefixes)))
+        )
+
     async def get_latest_household_transaction_date(
         self, *, excluding_categories: Set[str], year: int | None = None
     ) -> date | None:
         """Date of the newest household spending row, within `year` when
-        given. Rows in the excluded categories (transfers) do not count — a
-        card payment must not open a month with no spending in it."""
+        given. Rows in the excluded categories (transfers) and repayments of
+        advances (`is_repayment_row`) do not count: neither must open a month
+        with no spending in it."""
         stmt = (
             select(TransactionModel.date)
             .where(
                 TransactionModel.household.is_(True),
                 TransactionModel.is_settlement.is_(False),
+                or_(
+                    TransactionModel.payer_person_id.is_not(None),
+                    ~self._tag_prefix_filter((REPAYS_TAG_PREFIX,)),
+                ),
             )
             .order_by(TransactionModel.date.desc())
             .limit(1)
@@ -388,25 +408,13 @@ class TransactionRepository(BaseRepository[Transaction, TransactionModel]):
         scans; it reads all time and the rows are few."""
         if not prefixes:
             return []
-        tag = (
-            func
-            .jsonb_array_elements_text(TransactionModel.tags)
-            .table_valued("value")
-            .alias("tag")
-        )
         outside = (
             [~self._account_filter(list(excluding_account_ids))]
             if excluding_account_ids
             else []
         )
         return await self._where(
-            exists(
-                select(1)
-                .select_from(tag)
-                .where(
-                    or_(*(tag.c.value.startswith(p, autoescape=True) for p in prefixes))
-                )
-            ),
+            self._tag_prefix_filter(prefixes),
             *outside,
         )
 

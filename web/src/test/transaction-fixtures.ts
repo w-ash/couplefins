@@ -23,6 +23,7 @@ export function makeTx(
     original_date: null,
     original_amount: null,
     is_joint: false,
+    is_advance: false,
     shares: {},
     share_amounts: {},
     owner_shares: null,

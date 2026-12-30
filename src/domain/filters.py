@@ -5,13 +5,15 @@ spending/settlement?" — replaces hand-copied `is_excluded or is_settlement`
 checks scattered across the domain and application layers.
 """
 
-from collections.abc import Set
+from collections.abc import Mapping, Set
 from uuid import UUID
 
-from src.domain.constants import SplitDefaults
+from src.domain.constants import ADVANCE_TAG, REPAYS_TAG_PREFIX, SplitDefaults
+from src.domain.entities.category_group import GroupKind
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import InvariantViolationError
 from src.domain.split_rules import is_joint_payer
+from src.domain.tags import has_tag_prefix
 
 
 def is_joint_row(tx: Transaction) -> bool:
@@ -30,10 +32,25 @@ def payer_of(tx: Transaction) -> UUID:
     return tx.payer_person_id
 
 
+def is_advance_row(tx: Transaction) -> bool:
+    """True when an owner paid from a personal account for something the joint
+    account should pay for. The joint account owes the payer; the partners
+    owe each other nothing. A settlement is a payment between the partners,
+    so it is no advance."""
+    return ADVANCE_TAG in tx.tags and not tx.is_settlement and not is_joint_row(tx)
+
+
+def is_repayment_row(tx: Transaction) -> bool:
+    """True when a joint row repays an owner's advances. The label decides,
+    not the category: the advance was the spending, so this is none."""
+    return is_joint_row(tx) and has_tag_prefix(tx.tags, REPAYS_TAG_PREFIX)
+
+
 def depositor_of(tx: Transaction) -> UUID | None:
     """Whose deposit a joint row is: its depositor when the row is money in
-    (amount > 0), else None. A deposit is its depositor's money alone."""
-    if is_joint_row(tx) and tx.amount > 0:
+    (amount > 0), else None. A deposit is its depositor's money alone. A
+    repayment that comes back is no deposit."""
+    if is_joint_row(tx) and tx.amount > 0 and not is_repayment_row(tx):
         return tx.depositor_person_id
     return None
 
@@ -64,6 +81,14 @@ def is_split_relevant(tx: Transaction) -> bool:
     )
 
 
+def row_kind(
+    tx: Transaction, category_kinds: Mapping[str, GroupKind]
+) -> GroupKind | None:
+    """The row's kind: transfer for a repayment, whatever its category, else its
+    category's group kind, or None when the category is unmapped."""
+    return "transfer" if is_repayment_row(tx) else category_kinds.get(tx.category)
+
+
 def in_spending_category(tx: Transaction, non_spending_categories: Set[str]) -> bool:
     """True when the row's category is in no transfer- or income-kind group.
 
@@ -75,17 +100,18 @@ def in_spending_category(tx: Transaction, non_spending_categories: Set[str]) -> 
 def exclude_non_spending(
     transactions: list[Transaction], non_spending_categories: Set[str]
 ) -> list[Transaction]:
-    """Drop rows in transfer-kind categories (credit card payments, account
-    transfers) and income-kind categories (paychecks, dividends). Neither is
-    spending: the purchases a card payment covers were already counted when
-    they hit the card, and a paycheck is money in. Category-scoped complement
-    to `is_reconciliation_relevant`, with the same reach — spending, budgets,
-    and settlement. Applied once, in the application's transaction reads
-    module — the only place use cases read transaction lists — so every
+    """Drop the rows that are no spending: transfer-kind categories (credit
+    card payments, account transfers), income-kind categories (paychecks,
+    dividends), and repayments of advances (`is_repayment_row`). The purchases
+    behind a payment or a repayment were already counted when they were made.
+    Complement to `is_reconciliation_relevant`, with the same reach: spending,
+    budgets, and settlement. Applied once, in the application's transaction
+    reads module — the only place use cases read transaction lists — so every
     computation downstream sees the same rows.
     """
-    if not non_spending_categories:
-        return transactions
     return [
-        tx for tx in transactions if in_spending_category(tx, non_spending_categories)
+        tx
+        for tx in transactions
+        if in_spending_category(tx, non_spending_categories)
+        and not is_repayment_row(tx)
     ]

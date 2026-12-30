@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useGetHouse } from "@/api/generated/house/house";
 import { Banner } from "@/components/Banner";
 import { CoOwnedAssetEditor } from "@/components/CoOwnedAssetEditor";
+import { AdvancesSection } from "@/components/house/AdvancesSection";
 import { LoansSection } from "@/components/house/LoansSection";
 import { ManualCreditsSection } from "@/components/house/ManualCreditsSection";
 import {
@@ -100,6 +101,11 @@ export function OwnershipPage() {
                 <SetAsideSection
                   example={example("set_aside")}
                   setAside={data.set_aside}
+                  owners={data.persons}
+                />
+                <AdvancesSection
+                  example={example("advances")}
+                  advances={data.advances}
                   owners={data.persons}
                 />
                 <RecentActivitySection

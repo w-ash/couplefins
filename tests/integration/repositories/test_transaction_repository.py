@@ -389,7 +389,7 @@ async def test_latest_household_date_skips_excluded_categories(
 ) -> None:
     """A household card payment dated after the last dinner must not move
     the latest date once its category is excluded; with nothing excluded
-    it is the newest row."""
+    it is the newest row. A repayment never moves it, whatever its category."""
     repo = TransactionRepository(db_session)
     upload = await seed_upload(db_session)
 
@@ -402,7 +402,14 @@ async def test_latest_household_date_skips_excluded_categories(
         category="Credit Card Payment",
         payer_person_id=ALICE.id,
     )
+    repayment = make_transaction(
+        upload_id=upload.id,
+        date=date(2026, 3, 1),
+        joint=True,
+        tags=("repays:alice",),
+    )
     await save_transactions(db_session, [dinner, card_payment])
+    await _save_joint(db_session, repayment)
     await db_session.commit()
 
     assert await repo.get_latest_household_transaction_date(

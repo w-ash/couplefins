@@ -128,6 +128,10 @@ for the partner and gets 100% back at settlement. It is the beneficiary's \
 personal spending, so it never counts toward the household budget.
 - Household no-split: household=true, payer_percentage=100. No settlement \
 impact, but counts toward shared budget.
+- Paid for the joint account: tagged "joint". One person paid from a personal \
+account for something the joint account should pay for, so the joint account \
+owes them and the partners owe each other nothing. household=true, \
+payer_percentage=100, and each person's own spending gets half.
 
 Settlement math: for each transaction where payer_percentage < 100, compute \
 payer_share = |amount| * (payer_percentage / 100) and other_share = the rest. \

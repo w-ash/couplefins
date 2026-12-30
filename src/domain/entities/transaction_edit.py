@@ -1,9 +1,8 @@
-from collections.abc import Mapping
 from datetime import datetime
 from typing import cast
 from uuid import UUID, uuid4
 
-from attrs import define, evolve
+from attrs import define, evolve, fields_dict
 
 from src.domain.entities.transaction import Transaction
 from src.domain.formatting import FieldValue, field_str
@@ -22,12 +21,12 @@ class TransactionEdit:
 
 def edit_row(
     tx: Transaction,
-    values: Mapping[str, FieldValue],
+    edited: Transaction,
     *,
     at: datetime,
     editor: UUID | None,
 ) -> tuple[Transaction, list[TransactionEdit]]:
-    """Return the row with `values` set, and one edit for each field that changes.
+    """Return the edited row, and one edit for each field that differs from `tx`.
 
     The first change of the date or the amount keeps the old value in
     `original_date` or `original_amount`.
@@ -42,12 +41,13 @@ def edit_row(
             edited_at=at,
             edited_by_person_id=editor,
         )
-        for name, new in values.items()
-        if (old := cast(FieldValue, getattr(tx, name))) != new
+        for name in fields_dict(Transaction)
+        if (old := cast(FieldValue, getattr(tx, name)))
+        != (new := cast(FieldValue, getattr(edited, name)))
     ]
     originals: dict[str, FieldValue] = {}
-    if values.get("date", tx.date) != tx.date and tx.original_date is None:
+    if edited.date != tx.date and tx.original_date is None:
         originals["original_date"] = tx.date
-    if values.get("amount", tx.amount) != tx.amount and tx.original_amount is None:
+    if edited.amount != tx.amount and tx.original_amount is None:
         originals["original_amount"] = tx.amount
-    return evolve(tx, **values, **originals), edits
+    return evolve(edited, **originals), edits

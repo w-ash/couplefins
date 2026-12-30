@@ -104,7 +104,7 @@ describe("OwnershipPage", () => {
     expect(screen.queryByText("Example")).not.toBeInTheDocument();
   });
 
-  it("renders the six sections", async () => {
+  it("renders the seven sections", async () => {
     serveHouse(makeHouseResponse());
     renderWithProviders(<OwnershipPage />);
     for (const name of [
@@ -113,6 +113,7 @@ describe("OwnershipPage", () => {
       "Loans",
       "Upcoming",
       "Set aside",
+      "The joint account owes",
       "Recent activity",
     ]) {
       expect(await screen.findByRole("heading", { name })).toBeInTheDocument();
@@ -214,6 +215,18 @@ describe("OwnershipPage", () => {
     expect(bob).toHaveTextContent(
       "BobOwn $2,200.00 · Gift $1,000.00$2,200.00$1,000.00$1,785.00$1,415.00",
     );
+  });
+
+  it("shows what the joint account owes each owner, below zero when overpaid", async () => {
+    serveHouse(makeHouseResponse());
+    renderWithProviders(<OwnershipPage />);
+
+    const section = await screen.findByRole("region", {
+      name: "The joint account owes",
+    });
+    const [, alice, bob] = within(section).getAllByRole("row");
+    expect(alice).toHaveTextContent("Alice$1,100.00$900.00$200.00");
+    expect(bob).toHaveTextContent("Bob$500.00$550.00-$50.00");
   });
 
   it("says so when a list is empty", async () => {

@@ -1,4 +1,4 @@
-import { HttpResponse, http } from "msw";
+import { delay, HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useIdentityStore } from "@/lib/identity";
 import { makeLedgerMonth, makeLedgerSettlement } from "@/test/ledger-fixtures";
@@ -555,13 +555,17 @@ describe("TransactionsPage", () => {
   it("bulk-edits the split and tags of the selected rows in one review", async () => {
     let update: unknown;
     let tags: unknown;
+    const order: string[] = [];
     server.use(
       http.patch("/api/v1/transactions/bulk-update", async ({ request }) => {
         update = await request.json();
+        order.push("update");
         return HttpResponse.json({ updated_count: 2 });
       }),
       http.post("/api/v1/transactions/bulk-tags", async ({ request }) => {
         tags = await request.json();
+        await delay(20);
+        order.push("tags");
         return HttpResponse.json({ updated_count: 2 });
       }),
     );
@@ -596,6 +600,38 @@ describe("TransactionsPage", () => {
       action: "add",
       tags: ["trip"],
     });
+    expect(order).toEqual(["tags", "update"]);
+  });
+
+  it("says the joint account pays for an advance and offers no split", async () => {
+    server.use(
+      http.get("/api/v1/reconciliation", () =>
+        HttpResponse.json({
+          ...reconciliationResponse,
+          transactions: [
+            makeTx({
+              id: "tx-advance",
+              merchant: "Appliance Store",
+              tags: ["joint"],
+              payer_person_id: ALICE_ID,
+              payer_percentage: 100,
+              is_advance: true,
+              shares: { [ALICE_ID]: 50, [BOB_ID]: 50 },
+            }),
+          ],
+        }),
+      ),
+    );
+    renderWithProviders(<TransactionsPage />);
+
+    expect(await screen.findByText("Joint account pays")).toBeInTheDocument();
+    expect(screen.queryByText("100%")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText("Appliance Store"));
+    expect(
+      await screen.findByText(/remove the joint tag and save first/),
+    ).toBeInTheDocument();
+    expect(document.getElementById("tx-split")).toBeNull();
+    expect(screen.queryByText("Scope")).not.toBeInTheDocument();
   });
 
   describe("joint rows", () => {

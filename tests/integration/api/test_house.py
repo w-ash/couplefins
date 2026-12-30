@@ -24,6 +24,7 @@ _SECTIONS = (
     "upcoming",
     "recent_paid",
     "set_aside",
+    "advances",
     "recent_activity",
 )
 
@@ -66,7 +67,7 @@ async def test_recent_activity_is_real_once_an_account_is_joint(
 
     data = response.json()
     assert sorted(data["example_sections"]) == sorted(
-        set(_SECTIONS) - {"recent_activity", "set_aside"}
+        set(_SECTIONS) - {"recent_activity", "set_aside", "advances"}
     )
     assert [p["id"] for p in data["persons"]] == [couple.alice_id, couple.bob_id]
     activity = data["recent_activity"]
@@ -153,6 +154,62 @@ async def test_set_aside_lists_the_pots_once_an_account_is_joint(
         (couple.alice_id, 1500.0, 0.0, 630.0, 870.0),
         (couple.bob_id, 0.0, 800.0, 630.0, 170.0),
     ]
+
+
+# Purchases the joint account should pay for, on each partner's own card, with
+# the tags their sync rules leave beside `joint`; and one split dinner.
+ALICE_ADVANCES_CSV = monarch_csv(
+    '2026-01-10,Appliances,Home Improvement,Chase,APPLIANCES,,"-900.00","Joint,Shared"\n'
+    '2026-01-11,Dryer,Home Improvement,Chase,DRYER,,"-300.00",Joint\n'
+    '2026-01-20,Dryer,Home Improvement,Chase,DRYER REFUND,,"100.00",Joint\n'
+    '2026-01-21,Restaurant,Restaurants & Bars,Chase,RESTAURANT,,"-80.00",Shared\n',
+    '2026-01-25,Card Payoff,Transfer,Joint Checking,PAYOFF,,"-900.00",repays:alice\n'
+    '2026-01-26,To Bob,Transfer,Joint Checking,TO BOB,,"-550.00",repays:bob\n',
+)
+BOB_ADVANCES_CSV = monarch_csv(
+    '2026-01-12,Contractor,Home Improvement,Visa,CONTRACTOR,,"-500.00","Joint,s70"\n'
+)
+
+
+async def test_advances_count_once_and_the_joint_account_owes_them(
+    client: AsyncClient,
+    couple: Couple,
+) -> None:
+    """US-HOUSE-14: the purchase is the spending, the payoff only lowers what
+    the joint account owes, and Settle Up holds the dinner alone. Loading the
+    files again changes nothing."""
+    for load in range(2):
+        await upload_csv(client, ALICE_ADVANCES_CSV, couple.alice)
+        await upload_csv(client, BOB_ADVANCES_CSV, couple.bob)
+        if load == 0:
+            await mark_joint(client, couple.alice)
+
+        house = (await client.get("/api/v1/house", auth=couple.alice)).json()
+        assert "advances" not in house["example_sections"]
+        assert house["advances"] == [
+            {
+                "person_id": couple.alice_id,
+                "advanced": 1100.0,
+                "repaid": 900.0,
+                "owed": 200.0,
+            },
+            {
+                "person_id": couple.bob_id,
+                "advanced": 500.0,
+                "repaid": 550.0,
+                "owed": -50.0,
+            },
+        ]
+        month = (
+            await client.get(
+                "/api/v1/settle-up",
+                params={"year": 2026, "month": 1},
+                auth=couple.alice,
+            )
+        ).json()
+        assert [y["balance"]["amount"] for y in month["years"] if y["balance"]] == [
+            40.0
+        ]
 
 
 # --- v1.15.4: the asset, hand-entered credits, and owner shares ---

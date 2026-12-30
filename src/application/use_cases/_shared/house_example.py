@@ -10,6 +10,7 @@ import datetime
 from decimal import Decimal
 from uuid import UUID
 
+from src.domain.advances import OwnerAdvances
 from src.domain.house import (
     ActivityKind,
     ActivityRow,
@@ -255,6 +256,10 @@ def example_house(alice: UUID, bob: UUID) -> HouseFigures:
             ),
             bank_balance=Decimal("26830.00"),
             bank_balance_as_of=_on(9, 30),
+        ),
+        advances=(
+            OwnerAdvances(alice, Decimal("860.00"), Decimal("600.00")),
+            OwnerAdvances(bob, Decimal("145.00"), ZERO),
         ),
         recent_activity=(
             _row(

@@ -18,11 +18,17 @@ from src.application.use_cases._shared.command_validators import Scope
 from src.application.use_cases._shared.reconciliation_context import (
     ReconciliationContext,
 )
-from src.domain.constants import LOAN_TAG_PREFIX, SHARE_TAG_PREFIX
+from src.domain.constants import ADVANCE_TAG, LOAN_TAG_PREFIX, SHARE_TAG_PREFIX
 from src.domain.entities.category_group import is_spending_kind
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import InvariantViolationError, ValidationError
-from src.domain.filters import depositor_of, exclude_non_spending
+from src.domain.filters import (
+    depositor_of,
+    exclude_non_spending,
+    is_advance_row,
+    is_repayment_row,
+    row_kind,
+)
 from src.domain.months import month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
 from src.domain.splits import (
@@ -254,6 +260,7 @@ class HouseRows:
     joint: list[Transaction]  # every row of the joint accounts
     shares: list[Transaction]  # every `share:` row, from any account
     loans: list[Transaction]  # every `loan:` row, from any account
+    advances: list[Transaction]  # every advance, from any personal account
 
 
 async def fetch_house_rows(
@@ -263,10 +270,11 @@ async def fetch_house_rows(
     *,
     with_asset: bool,
 ) -> HouseRows:
-    """Every row of the joint accounts and, `with_asset`, every `share:` and
-    `loan:` row, dated through `through`, transfers included. Each row is
-    read once: the labelled rows outside the joint accounts are read apart,
-    in one query, and the joint ones come from the joint rows.
+    """Every row of the joint accounts, every advance (`is_advance_row`),
+    and, `with_asset`, every `share:` and `loan:` row but repayments, dated
+    through `through`, transfers included. Each row is read once: the labelled
+    rows outside the joint accounts are read apart, in one query, and the
+    joint ones come from the joint rows.
 
     Pots, owner funds, and the activity list need every joint row. The share
     and loan rows are deliberately not filtered by `exclude_non_spending`,
@@ -275,28 +283,30 @@ async def fetch_house_rows(
     a loan paydown is often in a transfer-kind category.
     """
     in_joint = await uow.transactions.get_by_account_ids(joint_account_ids)
-    outside = (
-        await uow.transactions.get_by_tag_prefixes(
-            (SHARE_TAG_PREFIX, LOAN_TAG_PREFIX),
-            excluding_account_ids=joint_account_ids,
-        )
-        if with_asset
-        else []
+    labels = (SHARE_TAG_PREFIX, LOAN_TAG_PREFIX) if with_asset else ()
+    outside = await uow.transactions.get_by_tag_prefixes(
+        (ADVANCE_TAG, *labels), excluding_account_ids=joint_account_ids
     )
     joint_ids = set(joint_account_ids)
     joint: list[Transaction] = []
     shares: list[Transaction] = []
     loans: list[Transaction] = []
+    advances: list[Transaction] = []
     for tx in (*in_joint, *outside):
         if tx.date > through:
             continue
         if tx.account_id in joint_ids:
             joint.append(tx)
+        if is_repayment_row(tx):
+            # The advance it repays carries the credit or the loan payment.
+            continue
+        if is_advance_row(tx):
+            advances.append(tx)
         if with_asset and has_tag_prefix(tx.tags, SHARE_TAG_PREFIX):
             shares.append(tx)
         if with_asset and has_tag_prefix(tx.tags, LOAN_TAG_PREFIX):
             loans.append(tx)
-    return HouseRows(joint=joint, shares=shares, loans=loans)
+    return HouseRows(joint=joint, shares=shares, loans=loans, advances=advances)
 
 
 @define(frozen=True, slots=True)
@@ -337,7 +347,7 @@ def _resolve_shares(
 def row_shares(tx: Transaction, ctx: ReconciliationContext) -> TransactionShares:
     """The row's split as the pages list it, or NO_SHARES (see
     TransactionShares). Amounts are unsigned."""
-    kind = ctx.category_kinds.get(tx.category)
+    kind = row_kind(tx, ctx.category_kinds)
     if kind is not None and not is_spending_kind(kind) and depositor_of(tx) is None:
         return NO_SHARES
     return _resolve_shares(tx, ctx, signed=False)

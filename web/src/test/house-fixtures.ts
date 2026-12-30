@@ -22,6 +22,7 @@ export function makeHouseResponse(
       "loans",
       "upcoming",
       "set_aside",
+      "advances",
       "recent_activity",
     ],
     asset: {
@@ -202,6 +203,10 @@ export function makeHouseResponse(
         },
       ],
     },
+    advances: [
+      { person_id: ALICE_ID, advanced: 1100, repaid: 900, owed: 200 },
+      { person_id: BOB_ID, advanced: 500, repaid: 550, owed: -50 },
+    ],
     recent_activity: [
       {
         id: "act-1",

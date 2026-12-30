@@ -29,6 +29,7 @@ from src.domain.filters import (
     depositor_of,
     in_spending_category,
     is_reconciliation_relevant,
+    is_repayment_row,
 )
 from src.domain.money import ZERO
 from src.domain.splits import share_amounts, spent_share_amounts
@@ -114,7 +115,9 @@ def compute_owner_funds(
     a gift when tagged `source:gift`, else their own money. A spending row
     (reconciliation-relevant, in a spending category) splits by its owner
     shares (`share_amounts`): a payment adds each owner's share, and money
-    in with no depositor is a refund that takes each owner's share off.
+    in with no depositor is a refund that takes each owner's share off. A
+    repayment of an owner's advances is a payment too: joint money paid for
+    what the advance bought.
     Other rows (transfer- or income-kind rows with no depositor, settlement
     rows) and excluded rows change no owner's funds. The result holds one
     entry for each owner, in the order of `person_ids`. Raise
@@ -128,8 +131,8 @@ def compute_owner_funds(
             deposited = gifts if gift else own
             for person, amount in share_amounts(tx, person_ids).items():
                 deposited[person] += amount
-        elif is_reconciliation_relevant(tx) and in_spending_category(
-            tx, non_spending_categories
+        elif is_reconciliation_relevant(tx) and (
+            is_repayment_row(tx) or in_spending_category(tx, non_spending_categories)
         ):
             for person, amount in spent_share_amounts(tx, person_ids).items():
                 spent[person] += amount

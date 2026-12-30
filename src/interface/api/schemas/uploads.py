@@ -50,6 +50,7 @@ class PreviewUploadResponse(Response):
     removed_transactions: list[PreviewTransactionResponse]
     skipped_adjustment_count: int
     unmapped_categories: list[str]
+    uncounted_advances: list[PreviewTransactionResponse]
 
 
 class UploadSummaryResponse(Response):

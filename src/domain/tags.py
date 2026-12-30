@@ -9,10 +9,20 @@ import never removes one.
 from collections.abc import Iterable, Iterator
 import re
 from typing import Final
+import unicodedata
 
 _NAMESPACE = r"[a-z][a-z0-9-]*:"
 _NAMESPACED_TAG: Final = re.compile(rf"{_NAMESPACE}[a-z0-9][a-z0-9 ._-]*")
 _TAG_NAMESPACE: Final = re.compile(_NAMESPACE)
+_WORD: Final = re.compile(r"[a-z0-9]+")
+
+
+def slugify(name: str) -> str:
+    """A name as a label's value (`loan:<slug>`): its letters and digits in
+    lowercase ASCII, each word joined to the next by one hyphen. Empty when the
+    name holds no letter or digit."""
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore")
+    return "-".join(_WORD.findall(ascii_name.decode().lower()))
 
 
 def is_namespaced_tag(tag: str) -> bool:

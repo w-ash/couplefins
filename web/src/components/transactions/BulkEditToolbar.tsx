@@ -136,19 +136,16 @@ export function BulkEditToolbar({
 
   async function apply() {
     const transaction_ids = [...selectedIds];
-    const writes: Promise<unknown>[] = [];
-    if (Object.keys(update).length > 0)
-      writes.push(
-        updateMutation.mutateAsync({ data: { transaction_ids, ...update } }),
-      );
-    if (selectedTags.length > 0)
-      writes.push(
-        tagsMutation.mutateAsync({
-          data: { transaction_ids, action: tagAction, tags: selectedTags },
-        }),
-      );
     try {
-      await Promise.all(writes);
+      // Tags first: a row's tags decide whether it takes a split.
+      if (selectedTags.length > 0)
+        await tagsMutation.mutateAsync({
+          data: { transaction_ids, action: tagAction, tags: selectedTags },
+        });
+      if (Object.keys(update).length > 0)
+        await updateMutation.mutateAsync({
+          data: { transaction_ids, ...update },
+        });
     } catch {
       return; // The mutation's error shows below.
     }

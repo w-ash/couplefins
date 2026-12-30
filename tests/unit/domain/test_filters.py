@@ -5,6 +5,7 @@ import re
 from attrs import evolve
 import pytest
 
+from src.domain.entities.category_group import GroupKind
 from src.domain.exceptions import InvariantViolationError
 from src.domain.filters import (
     depositor_of,
@@ -13,6 +14,7 @@ from src.domain.filters import (
     is_reconciliation_relevant,
     is_split_relevant,
     payer_of,
+    row_kind,
 )
 from tests.fixtures.factories import ALICE, make_transaction
 
@@ -92,9 +94,9 @@ def test_exclude_non_spending_is_exact_match() -> None:
     assert exclude_non_spending([tx], {"Credit Card Payment"}) == [tx]
 
 
-def test_exclude_non_spending_empty_set_is_a_no_op() -> None:
+def test_exclude_non_spending_keeps_every_row_when_every_category_is_spending() -> None:
     txs = [make_transaction(category="Credit Card Payment")]
-    assert exclude_non_spending(txs, frozenset()) is txs
+    assert exclude_non_spending(txs, frozenset()) == txs
 
 
 def test_joint_row_is_never_split_relevant_even_when_split() -> None:
@@ -141,3 +143,23 @@ def test_no_inline_copies_of_the_joint_row_check() -> None:
     assert offenders == [], (
         f"Inline joint-row checks found — use is_joint_row(): {offenders}"
     )
+
+
+def test_a_repayment_is_no_spending_whatever_its_category() -> None:
+    repayment = make_transaction(joint=True, category="Check", tags=("repays:alice",))
+    bill = make_transaction(joint=True, category="Check", tags=())
+
+    assert exclude_non_spending([repayment, bill], {"Transfer"}) == [bill]
+
+
+def test_a_repayment_is_a_transfer_whatever_its_category() -> None:
+    kinds: dict[str, GroupKind] = {"Check": "expense"}
+    repayment = make_transaction(joint=True, category="Check", tags=("repays:alice",))
+    bill = make_transaction(joint=True, category="Check", tags=())
+    unmapped = make_transaction(category="New", tags=())
+
+    assert [row_kind(tx, kinds) for tx in (repayment, bill, unmapped)] == [
+        "transfer",
+        "expense",
+        None,
+    ]

@@ -12,6 +12,7 @@ from tests.fixtures.factories import (
     make_joint_account,
     make_person,
     make_transaction,
+    make_transfer_group,
 )
 from tests.fixtures.mocks import make_mock_uow
 from tests.fixtures.monarch import monarch_csv
@@ -257,3 +258,21 @@ async def test_rows_on_a_joint_label_preview_as_joint() -> None:
         ("Hardware Store", True),
         ("Grocery Store", False),
     ]
+
+
+async def test_lists_rows_tagged_joint_that_would_count_nowhere() -> None:
+    uow = make_mock_uow()
+    person = make_person()
+    uow.persons.get_by_id.return_value = person
+    transfer, card_payment = make_transfer_group()
+    uow.category_groups.get_all.return_value = [transfer]
+    uow.categories.get_all.return_value = [card_payment]
+    rows = monarch_csv(
+        f'2026-01-15,Appliances,{card_payment.name},Chase,A,,"-900.00",joint\n'
+        f'2026-01-16,Card Payment,{card_payment.name},Chase,B,,"900.00",\n'
+        '2026-01-17,Hardware,Repairs,Chase,C,,"-20.00",joint\n'
+    )
+
+    result = await preview_csv(uow, _make_command(rows, person.id))
+
+    assert [tx.merchant for tx in result.uncounted_advances] == ["Appliances"]

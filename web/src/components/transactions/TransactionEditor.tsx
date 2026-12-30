@@ -127,7 +127,7 @@ export function TransactionEditor({
         if (e.key === "Escape") onCancel();
       }}
     >
-      {!isJoint && (
+      {!isJoint && !tx.is_advance && (
         <div className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
           <span className="w-16 shrink-0">Scope</span>
           <SegmentedControl
@@ -255,6 +255,11 @@ export function TransactionEditor({
             />
           )}
         </div>
+      ) : tx.is_advance ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          The joint account pays for this, so it has no split. To split it,
+          remove the joint tag and save first.
+        </p>
       ) : (
         <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
           <label htmlFor="tx-split" className="w-16 shrink-0">

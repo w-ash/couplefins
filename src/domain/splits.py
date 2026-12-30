@@ -1,10 +1,11 @@
 """Per-row splits: each owner's percentage and amount of one transaction.
 
 A personal row splits between its payer (`payer_percentage`) and the partner
-(the rest). A joint row has no payer: a deposit that names its depositor is
-the depositor's alone; any other joint row splits between the two owners by
-its `owner_shares` override, or 50/50 when it has none. Every share of a row
-comes from `_lead_share`; nothing else computes one.
+(the rest), or 50/50 when it is an advance. A joint row has no payer: a
+deposit that names its depositor is the depositor's alone; any other joint row
+splits between the two owners by its `owner_shares` override, or 50/50 when it
+has none. Every share of a row comes from `_lead_share`; nothing else computes
+one.
 
 The functions are category-blind. Transfer- and income-kind rows are removed
 upstream by `exclude_non_spending`.
@@ -17,7 +18,12 @@ from uuid import UUID
 from src.domain.constants import CoupleDefaults, SplitDefaults
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import InvariantViolationError
-from src.domain.filters import depositor_of, is_joint_row, payer_of
+from src.domain.filters import (
+    depositor_of,
+    is_advance_row,
+    is_joint_row,
+    payer_of,
+)
 from src.domain.money import ZERO, to_cents
 
 _HUNDRED = Decimal(100)
@@ -76,16 +82,21 @@ def _lead_share(tx: Transaction, person_ids: Sequence[UUID]) -> tuple[UUID, UUID
         return first, second, tx.owner_shares[first]
     payer = payer_of(tx)
     _require_member(tx, payer, couple)
-    return payer, second if payer == first else first, tx.payer_percentage
+    pct = (
+        SplitDefaults.DEFAULT_PAYER_PERCENTAGE
+        if is_advance_row(tx)
+        else tx.payer_percentage
+    )
+    return payer, second if payer == first else first, pct
 
 
 def owner_shares(tx: Transaction, person_ids: Sequence[UUID]) -> dict[UUID, int]:
     """Return each owner's percentage of a row.
 
     A personal row gives `{payer: payer_percentage, partner: rest}`, payer
-    first. A joint row gives, in `person_ids` order, 100/0 to the depositor
-    of a deposit, else its `owner_shares` override, else 50/50. Raise
-    InvariantViolationError as `_lead_share` does.
+    first, and an advance 50/50. A joint row gives, in `person_ids` order,
+    100/0 to the depositor of a deposit, else its `owner_shares` override, else
+    50/50. Raise InvariantViolationError as `_lead_share` does.
     """
     lead, other, pct = _lead_share(tx, person_ids)
     return {lead: pct, other: SplitDefaults.MAX_PAYER_PERCENTAGE - pct}

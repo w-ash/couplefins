@@ -25,6 +25,7 @@ import {
   NewRowsCard,
   RemovedCard,
   ReviewCard,
+  UncountedAdvancesWarning,
 } from "@/components/upload/UploadPreviewCards";
 import { useSetToggle } from "@/hooks/useSetToggle";
 import { useUploadProgress } from "@/hooks/useUploadProgress";
@@ -183,6 +184,7 @@ export function UploadPage() {
           <p className="text-sm text-muted-foreground">
             All transactions already imported — you're up to date.
           </p>
+          <UncountedAdvancesWarning rows={preview.uncounted_advances} />
           <AdjustmentSkippedNote
             count={preview.skipped_adjustment_count}
             className="mt-2"
@@ -205,6 +207,7 @@ export function UploadPage() {
           className="step-enter mt-6 grid grid-cols-1 gap-6 md:grid-cols-[1fr_16rem]"
         >
           <div className="space-y-6">
+            <UncountedAdvancesWarning rows={preview.uncounted_advances} />
             {step === "preview" && preview.new_transactions.length > 0 && (
               <NewRowsCard
                 rows={preview.new_transactions}

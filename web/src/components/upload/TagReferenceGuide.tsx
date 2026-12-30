@@ -26,6 +26,12 @@ const ROWS = [
     detail: "You fronted the money — your partner pays you back in full",
   },
   {
+    tag: "joint",
+    what: "Joint account pays",
+    detail:
+      "You paid for something the joint account should cover — it owes you, not your partner. Wins over the other split tags.",
+  },
+  {
     tag: "settlement",
     what: "Settlement payment",
     detail:
@@ -66,6 +72,12 @@ const LABELS = [
     tag: "loan:<slug>",
     what: "Loan",
     detail: "The loan a payment pays; the slug comes from the loan's name",
+  },
+  {
+    tag: "repays:<name>",
+    what: "Pays a partner back",
+    detail:
+      "A joint-account payment to a partner, or to their card, for purchases tagged joint, e.g. repays:bob",
   },
   {
     tag: "area:<key>",

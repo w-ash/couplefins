@@ -31,6 +31,25 @@ class TestUnlinkSettlementTransaction:
         updated_tx = uow.transactions.update_mutable_fields.call_args.args[0]
         assert updated_tx.is_settlement is False
 
+    async def test_an_unlinked_row_tagged_joint_is_an_advance_again(self) -> None:
+        settlement = make_settlement()
+        tx = make_transaction(is_settlement=True, household=False, tags=("joint",))
+        uow = make_mock_uow()
+        uow.settlements.get_by_id.return_value = settlement
+        uow.transactions.get_by_id.return_value = tx
+        uow.settlement_transaction_links.delete_by_settlement_and_transaction.return_value = 1
+        uow.settlement_transaction_links.get_by_transaction_id.return_value = []
+        await unlink_settlement_transaction(
+            uow, settlement_id=settlement.id, transaction_id=tx.id
+        )
+
+        saved = uow.transactions.update_mutable_fields.call_args.args[0]
+        assert (saved.is_settlement, saved.household, saved.payer_percentage) == (
+            False,
+            True,
+            100,
+        )
+
     async def test_keeps_is_settlement_when_other_links_remain(self) -> None:
         settlement = make_settlement()
         tx = make_transaction(is_settlement=True)

@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 import io
 import uuid
 
+from src.domain.advances import with_advance_split
 from src.domain.constants import (
     ADJUSTMENT_TAG,
     HOUSEHOLD_TAG,
@@ -172,10 +173,10 @@ def parse_monarch_export(data: bytes, ctx: ImportContext) -> ParseResult:
 
 
 def _on_joint_label(tx: Transaction, ctx: ImportContext) -> Transaction:
-    """The row as its joint account's when its label is marked joint; any
-    other row unchanged."""
+    """The row as its joint account's when its label is marked joint; else
+    a personal row, with an advance's split when it is one."""
     if tx.account not in ctx.joint_labels:
-        return tx
+        return with_advance_split(tx)
     return as_joint_row(
         tx,
         account_id=joint_account_id(tx.account),
@@ -198,8 +199,9 @@ def _classify(tags: tuple[str, ...], person_names: frozenset[str]) -> tuple[bool
     """Classify a transaction from its tags into (household, payer_percentage).
 
     household is set by shared/split or household tags — budget relevance.
-    sXX is authoritative for payer_percentage in every tag combination — it
-    overrides the defaults implied by shared, household, or person-name tags.
+    sXX is authoritative for payer_percentage in every tag combination except
+    an advance (`with_advance_split`): it overrides the defaults implied by
+    shared, household, or person-name tags.
     Person-name tags set payer_percentage=0 (spotted) but do NOT imply
     household — a spotted expense is the beneficiary's personal spending.
     """

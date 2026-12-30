@@ -573,3 +573,23 @@ def test_joint_rows_count_occurrences_like_any_row() -> None:
     )
 
     assert (first.occurrence, second.occurrence) == (0, 1)
+
+
+@pytest.mark.parametrize(
+    "tags",
+    [
+        "Joint",
+        "Joint,Shared",
+        "Joint,split,s70",
+        "Joint,household",
+        "Joint,Alice",
+        "Joint,Bob",
+    ],
+)
+def test_joint_wins_over_every_other_split_tag(tags: str) -> None:
+    [tx] = parse_monarch_csv(
+        _make_csv({"Tags": tags}), _knowing(ALICE, BOB)
+    ).transactions
+
+    assert (tx.household, tx.payer_percentage) == (True, 100)
+    assert tx.payer_person_id == PAYER_ID

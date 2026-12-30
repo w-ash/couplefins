@@ -32,6 +32,7 @@ from src.domain.entities.category_group import GroupKind
 from src.domain.entities.person import Person
 from src.domain.entities.transaction import Transaction
 from src.domain.exceptions import ValidationError
+from src.domain.filters import row_kind
 from src.domain.ledger import LedgerMonth, LedgerYear, year_row
 from src.domain.months import month_of
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
@@ -117,7 +118,7 @@ async def read_transactions(
             LedgerRow(
                 transaction=tx,
                 category_group=group[1] if group else None,
-                group_kind=ctx.category_kinds.get(tx.category),
+                group_kind=row_kind(tx, ctx.category_kinds),
                 shares=tuple(
                     PersonShare(pid, split.percentages[pid], split.amounts[pid])
                     for pid in ctx.person_ids

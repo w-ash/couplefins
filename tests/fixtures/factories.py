@@ -24,7 +24,7 @@ from src.domain.entities.co_owned_asset import (
     CoOwnedAsset,
 )
 from src.domain.entities.home import Capture, Change, Item
-from src.domain.entities.loan import Loan, LoanKind, slugify
+from src.domain.entities.loan import Loan, LoanKind
 from src.domain.entities.obligation import Obligation, ObligationKind, ObligationStatus
 from src.domain.entities.person import Person, ThemePreference
 from src.domain.entities.reconciliation_period import ReconciliationPeriod
@@ -41,6 +41,7 @@ from src.domain.house import (
     OwnerShare,
     ShareHistoryPoint,
 )
+from src.domain.tags import slugify
 
 
 def make_person(

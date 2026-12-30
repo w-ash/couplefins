@@ -22,6 +22,7 @@ from src.application.use_cases.house import (
     GetHouseResult,
     get_house,
 )
+from src.domain.advances import OwnerAdvances
 from src.domain.constants import UNASSIGNED_POT
 from src.domain.entities.obligation import Obligation
 from src.domain.entities.transaction import Transaction
@@ -68,7 +69,7 @@ class TestExampleHouse:
         self, figures: HouseFigures
     ) -> None:
         ids = [p.id for p in figures.persons]
-        owner_lists: list[Iterable[OwnerAmount | OwnerShare]] = [
+        owner_lists: list[Iterable[OwnerAdvances | OwnerAmount | OwnerShare]] = [
             figures.put_in.totals,
             figures.put_in.unspent_deposits,
             figures.shares.now,
@@ -77,6 +78,7 @@ class TestExampleHouse:
             *(loan.owner_parts for loan in figures.loans),
             *(row.shares for row in figures.recent_activity),
             figures.set_aside.owners,
+            figures.advances,
         ]
         for owners in owner_lists:
             assert [o.person_id for o in owners] == ids
@@ -210,6 +212,7 @@ class TestRecentActivity:
         result = await self._house([])
 
         assert result.example_sections == HOUSE_SECTIONS - {
+            "advances",
             "recent_activity",
             "set_aside",
         }
@@ -241,6 +244,7 @@ class TestRecentActivity:
             "upcoming",
             "recent_paid",
             "set_aside",
+            "advances",
             "recent_activity",
         } == HOUSE_SECTIONS
 
@@ -480,7 +484,7 @@ class TestOwnerShares:
             joint_ids = [TestOwnerShares.JOINT.id]
         result = await get_house(uow, as_of=TestOwnerShares.AS_OF)
         uow.transactions.get_by_tag_prefixes.assert_awaited_once_with(
-            ("share:", "loan:"), excluding_account_ids=joint_ids
+            ("joint", "share:", "loan:"), excluding_account_ids=joint_ids
         )
         return result
 

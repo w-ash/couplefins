@@ -14,6 +14,7 @@ from uuid import UUID
 
 from attrs import define, evolve
 
+from src.domain.advances import OwnerAdvances
 from src.domain.entities.co_owned_asset import ContributionKind
 from src.domain.entities.loan import LoanKind
 from src.domain.entities.obligation import ObligationKind, ObligationStatus
@@ -214,6 +215,7 @@ class HouseFigures:
     upcoming: tuple[ObligationFigures, ...]  # unpaid, ascending by due
     recent_paid: tuple[ObligationFigures, ...]  # paid, newest due first
     set_aside: SetAsideSection
+    advances: tuple[OwnerAdvances, ...]  # one per owner, in persons order
     recent_activity: tuple[ActivityRow, ...]  # newest first
 
 

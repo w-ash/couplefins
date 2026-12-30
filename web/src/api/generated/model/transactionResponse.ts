@@ -27,6 +27,7 @@ export interface TransactionResponse {
   original_date: string | null;
   original_amount: number | null;
   is_joint: boolean;
+  is_advance: boolean;
   shares: TransactionResponseShares;
   share_amounts: TransactionResponseShareAmounts;
   owner_shares: TransactionResponseOwnerShares;

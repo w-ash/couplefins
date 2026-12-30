@@ -17,13 +17,14 @@ from src.application.use_cases._shared.command_validators import (
 from src.application.use_cases._shared.entity_lookup import require_asset, require_by_id
 from src.application.use_cases._shared.household_clock import household_date
 from src.application.use_cases._shared.transaction_reads import fetch_labelled_rows
-from src.domain.entities.loan import Loan, LoanKind, slugify
+from src.domain.entities.loan import Loan, LoanKind
 from src.domain.entities.obligation import Obligation
 from src.domain.exceptions import ValidationError
 from src.domain.loans import linked_rows, loan_tag
 from src.domain.money import to_cents
 from src.domain.obligations import generate_loan_payment_obligations
 from src.domain.repositories.unit_of_work import UnitOfWorkProtocol
+from src.domain.tags import slugify
 
 MAX_PAYMENT_MONTHS: Final = 24
 _RATE_EXP = Decimal("0.001")

@@ -755,6 +755,16 @@ The co-owned home on its own page. Every figure is computed in Python and served
 - Given a loan, when I choose "Add the next N payments", then its monthly payments are generated from its terms as obligations, from the first day of this month and after its latest payment obligation, skipping months that already have one
 - Given an obligation linked to its payment this month, then it leaves Upcoming
 
+**US-HOUSE-14** (v1.21.0): As a partner, I want to mark a purchase on my own card that our joint account should pay for, so that it counts once and neither of us owes the other for it.
+
+- Given a purchase tagged `joint` in Monarch, when I upload my export, then it counts as household spending once, half in each person's own spending, and Settle Up doesn't change, whatever other tags it has
+- Given the joint account pays my card or pays me, when that joint row carries `repays:<my name>`, then what the joint account owes me goes down and spending doesn't change
+- Given a refund tagged `joint`, then both the spending and what the joint account owes me go down
+- Given Ownership, then "The joint account owes" shows for each of us what we paid, what was paid back, and what is still owed, below zero when it paid back too much
+- Given a purchase tagged `joint` whose category is a transfer or income, when I preview the upload, then a warning lists it, since it is then neither spending nor owed
+- Given a row in the app, when I add the `joint` tag, then it leaves Settle Up; a payer split on it is refused until I remove the tag, and the Transactions page says the joint account pays
+- Given a `repays:` label that names neither of us, when I add it in the app, then it is refused
+
 ### The Work Tracker (v1.17.5; Home from v1.20.0)
 
 Shared household work on its own pages: projects, the tasks under them, decisions with options, what blocks what, who does each job, where it happens, and what matters most right now. Both partners change it on the Work pages and agents change it through their own endpoint; every change records who, why, and from what source. **Proposed, pending the maintainer's confirmation**: each criterion is checked by `web/e2e/home.spec.ts` (v1.20.0; `work.spec.ts` before) at phone width (390x844) and laptop width (1280x800), or by a component test where marked (v1.20.2: the Home specs run at laptop (1440x900) and wide (1920x1080) width; the phone has its own spec).
