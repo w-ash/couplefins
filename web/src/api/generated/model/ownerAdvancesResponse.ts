@@ -4,6 +4,7 @@
  * Couplefins
  * OpenAPI spec version: 0.1.0
  */
+import type { AdvanceEntryResponse } from './advanceEntryResponse.ts';
 
 /**
  * What the joint account owes one owner for their advances.
@@ -13,4 +14,5 @@ export interface OwnerAdvancesResponse {
   advanced: number;
   repaid: number;
   owed: number;
+  entries: AdvanceEntryResponse[];
 }

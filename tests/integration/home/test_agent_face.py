@@ -4,6 +4,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 import json
+from pathlib import Path
 from uuid import UUID, uuid4
 
 from httpx import AsyncClient
@@ -92,6 +93,17 @@ async def rpc(
     return response.json()
 
 
+# What a read-only token lists.
+READ_TOOLS = {
+    "search_items",
+    "get_item",
+    "list_captures",
+    "list_phases",
+    "explain_joint_paybacks",
+}
+JOINT_PAYBACKS = Path("docs/advances.md").read_text("utf-8")
+
+
 async def call(
     client: AsyncClient, auth: Bearer, tool: str, **arguments: object
 ) -> dict:
@@ -135,12 +147,11 @@ async def test_smoke_lists_tools_by_scope() -> None:
             t["name"]
             for t in (await rpc(mcp_client, reader, "tools/list"))["result"]["tools"]
         }
-        assert read_tools == {
-            "search_items",
-            "get_item",
-            "list_captures",
-            "list_phases",
-        }
+        assert read_tools == READ_TOOLS
+        # Both kinds of token read the one definition, as the repo holds it.
+        for token in (reader, writer):
+            told = await call(mcp_client, token, "explain_joint_paybacks")
+            assert told["definition"] == JOINT_PAYBACKS
         all_tools = {
             t["name"]
             for t in (await rpc(mcp_client, writer, "tools/list"))["result"]["tools"]
@@ -252,12 +263,7 @@ async def test_handshake_era_clients_are_served() -> None:
             auth=reader,
         )
         assert listed.status_code == 200, listed.text
-        assert {t["name"] for t in listed.json()["result"]["tools"]} == {
-            "search_items",
-            "get_item",
-            "list_captures",
-            "list_phases",
-        }
+        assert {t["name"] for t in listed.json()["result"]["tools"]} == READ_TOOLS
 
 
 class TestAgentRoles:

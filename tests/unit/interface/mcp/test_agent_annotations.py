@@ -9,7 +9,13 @@ import pytest
 from src.interface.mcp.agent_tools import AGENT_TOOLS
 from src.interface.mcp.remote import _listing
 
-READS = {"search_items", "get_item", "list_captures", "list_phases"}
+READS = {
+    "search_items",
+    "get_item",
+    "list_captures",
+    "list_phases",
+    "explain_joint_paybacks",
+}
 ADDS = {"add_item", "add_blocker", "add_item_place", "file_capture"}
 CHANGES = {
     "update_item",

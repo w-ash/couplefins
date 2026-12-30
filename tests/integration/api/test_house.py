@@ -186,7 +186,10 @@ async def test_advances_count_once_and_the_joint_account_owes_them(
 
         house = (await client.get("/api/v1/house", auth=couple.alice)).json()
         assert "advances" not in house["example_sections"]
-        assert house["advances"] == [
+        assert house["advances"]["unattributed"] == []
+        owners = house["advances"]["owners"]
+        assert [len(o.pop("entries")) for o in owners] == [4, 2]
+        assert owners == [
             {
                 "person_id": couple.alice_id,
                 "advanced": 1100.0,

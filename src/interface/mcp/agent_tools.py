@@ -13,6 +13,7 @@ allow.
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Set
 from datetime import date
+from pathlib import Path
 from typing import Annotated, Final, Literal, Self
 from uuid import UUID
 
@@ -921,6 +922,16 @@ def _phase_result(result: AgentRecordResult[Phase], dry_run: bool) -> dict[str, 
     return _phase(result.record, unsaved=dry_run and result.added)
 
 
+# The one definition, shipped in the image; no second copy to go stale.
+_JOINT_PAYBACKS: Final = Path(__file__).resolve().parents[3] / "docs" / "advances.md"
+
+
+async def _explain_joint_paybacks(  # ruff: ignore[unused-async] (the handler protocol is async)
+    _args: NoArgs, _p: ServicePrincipal, _ctx: ToolContext
+) -> dict[str, object]:
+    return {"definition": _JOINT_PAYBACKS.read_text("utf-8")}
+
+
 async def _list_phases(
     _args: NoArgs, _p: ServicePrincipal, _c: ToolContext
 ) -> dict[str, object]:
@@ -1242,6 +1253,19 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         ItemPlaceArgs,
         _item_place(end=True),
         effect="changes",
+    ),
+    _tool(
+        "explain_joint_paybacks",
+        "How couplefins counts a home purchase that a person paid from their own card, "
+        "account, or cash and the joint account pays back: what each row does to "
+        "spending, to what the two people owe each other, to what the joint account "
+        "owes, and to ownership; how to record one; and the known gaps. Read it before "
+        "you answer a question about such a purchase or payback. It is the rules, not "
+        "anyone's amounts, which these tools can't see: for those, send the person to "
+        "Ownership and Transactions in couplefins.",
+        READ,
+        NoArgs,
+        _explain_joint_paybacks,
     ),
     _tool(
         "list_phases",

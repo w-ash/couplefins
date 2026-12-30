@@ -761,6 +761,9 @@ The co-owned home on its own page. Every figure is computed in Python and served
 - Given the joint account pays my card or pays me, when that joint row carries `repays:<my name>`, then what the joint account owes me goes down and spending doesn't change
 - Given a refund tagged `joint`, then both the spending and what the joint account owes me go down
 - Given Ownership, then "The joint account owes" shows for each of us what we paid, what was paid back, and what is still owed, below zero when it paid back too much
+- Given those figures, when I open a person's rows, then I see each purchase, refund, and payback behind them, newest first, with its notes
+- Given a joint payment that may pay one of us back but doesn't say whom, then Ownership flags it
+- Given either partner's assistant, when it asks how joint-account paybacks work, then it gets the text of `docs/advances.md`
 - Given a purchase tagged `joint` whose category is a transfer or income, when I preview the upload, then a warning lists it, since it is then neither spending nor owed
 - Given a row in the app, when I add the `joint` tag, then it leaves Settle Up; a payer split on it is refused until I remove the tag, and the Transactions page says the joint account pays
 - Given a `repays:` label that names neither of us, when I add it in the app, then it is refused

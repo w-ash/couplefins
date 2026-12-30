@@ -78,7 +78,7 @@ class TestExampleHouse:
             *(loan.owner_parts for loan in figures.loans),
             *(row.shares for row in figures.recent_activity),
             figures.set_aside.owners,
-            figures.advances,
+            figures.advances.owners,
         ]
         for owners in owner_lists:
             assert [o.person_id for o in owners] == ids

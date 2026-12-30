@@ -1,15 +1,18 @@
 """What the joint account owes each owner for their advances."""
 
+from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
+import attrs
 import pytest
 
 from src.domain.advances import (
     OwnerAdvances,
     check_repays_labels,
-    compute_advances,
     is_uncounted_advance,
+    owner_advances,
+    unattributed_payouts,
     with_advance_split,
 )
 from src.domain.entities.transaction import Transaction
@@ -48,7 +51,7 @@ def _repaid(amount: str, *tags: str) -> Transaction:
 
 
 def _advances(*rows: Transaction) -> dict[UUID, tuple[Decimal, Decimal, Decimal]]:
-    result: tuple[OwnerAdvances, ...] = compute_advances(rows, (ALICE, BOB), TRANSFER)
+    result: tuple[OwnerAdvances, ...] = owner_advances(rows, (ALICE, BOB), TRANSFER)
     assert [a.person_id for a in result] == [ALICE.id, BOB.id]
     return {a.person_id: (a.advanced, a.repaid, a.owed) for a in result}
 
@@ -157,7 +160,7 @@ def test_a_label_uses_the_slug_of_the_name() -> None:
     row = _repaid("-500", "repays:jose-luis")
 
     check_repays_labels(row.tags, (jose, BOB))
-    [advances, _] = compute_advances([row], (jose, BOB), TRANSFER)
+    [advances, _] = owner_advances([row], (jose, BOB), TRANSFER)
 
     assert advances.repaid == 500
 
@@ -189,3 +192,89 @@ def test_a_settlement_tagged_joint_is_no_advance() -> None:
 
     assert not is_advance_row(row)
     assert _advances(row)[ALICE.id] == _money("0", "0", "0")
+
+
+def test_the_entries_behind_a_figure_are_newest_first_and_sum_to_it() -> None:
+    bought = _bought(ALICE.id, "-500", date=date(2026, 1, 3), notes="Fridge")
+    refund = _bought(ALICE.id, "40", date=date(2026, 1, 9))
+    paid = attrs.evolve(_repaid("-300", "repays:alice"), date=date(2026, 1, 5))
+
+    [alice, bob] = owner_advances([bought, refund, paid], (ALICE, BOB), TRANSFER)
+
+    assert [(e.id, e.kind, e.amount) for e in alice.entries] == [
+        (refund.id, "purchase", -40),
+        (paid.id, "repayment", -300),
+        (bought.id, "purchase", 500),
+    ]
+    assert alice.entries[-1].notes == "Fridge"
+    assert sum(e.amount for e in alice.entries) == alice.owed == 160
+    assert bob.entries == ()
+
+
+def _payouts(*rows: Transaction) -> list[Decimal]:
+    return [e.amount for e in unattributed_payouts(rows, (ALICE, BOB), TRANSFER)]
+
+
+def _moved(
+    amount: str, day: int = 15, *tags: str, account: str = "Joint savings"
+) -> Transaction:
+    """A joint transfer row in another account, on a day of January."""
+    return make_transaction(
+        joint=True,
+        account=account,
+        category="Transfer",
+        amount=Decimal(amount),
+        date=date(2026, 1, day),
+        tags=tags,
+    )
+
+
+def test_a_transfer_out_with_no_label_is_unattributed() -> None:
+    explained = [
+        _repaid("-900", "repays:alice"),
+        _repaid("-80", "pot:bills"),
+        _repaid("250"),
+        make_transaction(joint=True, category="Repairs", amount=Decimal(-70), tags=()),
+        attrs.evolve(_repaid("-60"), is_excluded=True),
+    ]
+
+    assert _payouts(_repaid("-901"), *explained) == [-901]
+
+
+@pytest.mark.parametrize(
+    ("landing", "flagged"),
+    [
+        (_moved("900"), []),
+        (_moved("900", 17), []),
+        (_moved("900", 25), [-900]),
+        (_moved("900", account="Chase Sapphire"), [-900]),
+        (attrs.evolve(_moved("900"), depositor_person_id=BOB.id), [-900]),
+        (attrs.evolve(_moved("900"), category="Repairs"), [-900]),
+    ],
+    ids=["same day", "days later", "too late", "same account", "deposit", "refund"],
+)
+def test_only_a_landing_in_another_joint_account_explains_a_transfer(
+    landing: Transaction, flagged: list[int]
+) -> None:
+    assert _payouts(_repaid("-900"), landing) == flagged
+
+
+def test_a_labelled_move_takes_its_own_landing() -> None:
+    assert _payouts(
+        _repaid("-900"), _repaid("-900", "pot:renovation"), _moved("900")
+    ) == [-900]
+
+
+@pytest.mark.parametrize("tags", [("repays:carol",), ("repays:alice", "repays:bob")])
+def test_a_repayment_that_names_no_one_owner_is_unattributed(
+    tags: tuple[str, ...],
+) -> None:
+    row = _repaid("-900", *tags)
+
+    assert _advances(row)[ALICE.id] == _advances(row)[BOB.id] == _money("0", "0", "0")
+    assert _payouts(row) == [-900]
+
+
+def test_a_name_with_no_latin_letters_has_no_label() -> None:
+    with pytest.raises(ValueError, match="names nobody"):
+        check_repays_labels(("repays:",), (make_person(name="李"), BOB))

@@ -669,7 +669,7 @@ async def handle_get_house_summary(
         summary["set_aside"] = _set_aside_summary(figures.set_aside, ctx.persons)
     if "advances" in real:
         summary["joint_account_owes"] = _by_person(
-            figures.advances, ctx.persons, lambda a: a.owed
+            figures.advances.owners, ctx.persons, lambda a: a.owed
         )
     if "loans" in real:
         summary["loans"] = [_loan_summary(loan, ctx.persons) for loan in figures.loans]

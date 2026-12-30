@@ -30,7 +30,7 @@ from src.domain.constants import (
 from src.domain.entities.account import Account, joint_account_id, personal_account_id
 from src.domain.entities.category import Category
 from src.domain.entities.co_owned_asset import ContributionKind
-from src.domain.entities.transaction import Transaction
+from src.domain.entities.transaction import Transaction, newest_first
 from src.domain.entities.upload import MANUAL_IMPORTER, Upload, manual_upload_id
 from src.domain.exceptions import ValidationError
 from src.domain.money import to_cents
@@ -183,7 +183,7 @@ async def list_manual_transactions(uow: UnitOfWorkProtocol) -> list[Transaction]
     newest first. Rows of the same date order by id."""
     accounts = await manual_accounts(uow, await uow.accounts.get_all())
     rows = await fetch_account_rows(uow, [a.id for a in accounts])
-    return sorted(rows, key=lambda tx: (-tx.date.toordinal(), tx.id))
+    return newest_first(rows)
 
 
 async def delete_manual_transaction(

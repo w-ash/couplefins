@@ -27,13 +27,13 @@ from src.application.use_cases._shared.transaction_reads import (
     row_shares,
 )
 from src.application.use_cases._shared.transactions import joint_accounts
-from src.domain.advances import compute_advances
+from src.domain.advances import AdvancesSection, owner_advances, unattributed_payouts
 from src.domain.capital import capital_accounts
 from src.domain.constants import LINE_TAG_PREFIX
 from src.domain.entities.account import Account
 from src.domain.entities.category_group import GroupKind
 from src.domain.entities.co_owned_asset import ContributionKind, CoOwnedAsset
-from src.domain.entities.transaction import Transaction
+from src.domain.entities.transaction import Transaction, newest_first
 from src.domain.filters import depositor_of, row_kind
 from src.domain.house import (
     ActivityKind,
@@ -171,7 +171,7 @@ def _recent_activity(
 ) -> tuple[ActivityRow, ...]:
     """The joint accounts' newest rows as activity, newest first. Rows of
     the same date order by id, so the list is stable."""
-    newest = sorted(rows, key=lambda tx: (-tx.date.toordinal(), tx.id))
+    newest = newest_first(rows)
     account_names = {a.id: a.name for a in joint}
     return tuple(
         _activity_row(tx, ctx, account_names) for tx in newest[:_RECENT_ACTIVITY_LIMIT]
@@ -248,8 +248,13 @@ async def _real_sections(
     pots = compute_pot_balances(rows.joint)
     real: dict[str, object] = {
         "set_aside": _set_aside(pots, funds, asset),
-        "advances": compute_advances(
-            (*rows.joint, *rows.advances), ctx.persons, ctx.non_spending_categories
+        "advances": AdvancesSection(
+            owners=owner_advances(
+                (*rows.joint, *rows.advances), ctx.persons, ctx.non_spending_categories
+            ),
+            unattributed=unattributed_payouts(
+                rows.joint, ctx.persons, ctx.non_spending_categories
+            ),
         ),
         "recent_activity": _recent_activity(rows.joint, ctx, joint),
     }

@@ -10,7 +10,12 @@ import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from src.domain.advances import OwnerAdvances
+from src.domain.advances import (
+    AdvanceEntry,
+    AdvanceEntryKind,
+    AdvancesSection,
+    OwnerAdvances,
+)
 from src.domain.house import (
     ActivityKind,
     ActivityRow,
@@ -96,6 +101,20 @@ def _row(
         budget_line=budget_line,
         amount=Decimal(amount),
         shares=shares,
+    )
+
+
+def _advance(
+    n: int, day: datetime.date, kind: AdvanceEntryKind, merchant: str, amount: str
+) -> AdvanceEntry:
+    return AdvanceEntry(
+        id=UUID(int=n),
+        date=day,
+        kind=kind,
+        account_name=_CHECKING if kind == "repayment" else "Personal card",
+        merchant=merchant,
+        notes="",
+        amount=Decimal(amount),
     )
 
 
@@ -257,9 +276,26 @@ def example_house(alice: UUID, bob: UUID) -> HouseFigures:
             bank_balance=Decimal("26830.00"),
             bank_balance_as_of=_on(9, 30),
         ),
-        advances=(
-            OwnerAdvances(alice, Decimal("860.00"), Decimal("600.00")),
-            OwnerAdvances(bob, Decimal("145.00"), ZERO),
+        advances=AdvancesSection(
+            owners=(
+                OwnerAdvances(
+                    alice,
+                    (
+                        _advance(
+                            53, _on(9, 27), "repayment", "Card payment", "-600.00"
+                        ),
+                        _advance(
+                            52, _on(9, 20), "purchase", "Appliance store", "900.00"
+                        ),
+                        _advance(51, _on(9, 18), "purchase", "Paint store", "-40.00"),
+                    ),
+                ),
+                OwnerAdvances(
+                    bob,
+                    (_advance(54, _on(9, 14), "purchase", "Hardware store", "145.00"),),
+                ),
+            ),
+            unattributed=(),
         ),
         recent_activity=(
             _row(

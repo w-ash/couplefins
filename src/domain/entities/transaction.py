@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import date
 from decimal import Decimal
 from types import MappingProxyType
@@ -55,3 +55,8 @@ class Transaction:
             self.owner_shares is not None or self.depositor_person_id is not None
         ):
             raise ValueError("Only a joint row has owner_shares or a depositor")
+
+
+def newest_first(rows: Iterable[Transaction]) -> list[Transaction]:
+    """The rows by date, newest first; rows of the same date order by id."""
+    return sorted(rows, key=lambda tx: (-tx.date.toordinal(), tx.id))

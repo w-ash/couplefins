@@ -8,38 +8,81 @@ what the joint account owes. The figures are computed from the rows on each
 read and never stored.
 """
 
-from collections.abc import Iterable, Sequence, Set
+from collections.abc import Iterable, Mapping, Sequence, Set
+from datetime import date, timedelta
 from decimal import Decimal
+from typing import Final, Literal
 from uuid import UUID
 
 from attrs import define, evolve
 
 from src.domain.constants import REPAYS_TAG_PREFIX, SplitDefaults
 from src.domain.entities.person import Person
-from src.domain.entities.transaction import Transaction
+from src.domain.entities.transaction import Transaction, newest_first
 from src.domain.filters import (
+    depositor_of,
     in_spending_category,
     is_advance_row,
+    is_joint_row,
     is_reconciliation_relevant,
     is_repayment_row,
     payer_of,
 )
 from src.domain.money import ZERO
-from src.domain.tags import check_one_in_namespace, slugify
+from src.domain.tags import check_one_in_namespace, namespaced_tags, slugify
+
+# How far apart a bank may post the two sides of one transfer.
+_LANDING_WINDOW: Final = timedelta(days=3)
+
+type AdvanceEntryKind = Literal["purchase", "repayment"]
+
+
+@define(frozen=True, slots=True)
+class AdvanceEntry:
+    """One row behind an owner's balance. ``amount`` is what it adds to what
+    the joint account owes: a purchase adds, a refund or a repayment takes off."""
+
+    id: UUID
+    date: date
+    kind: AdvanceEntryKind
+    account_name: str
+    merchant: str
+    notes: str
+    amount: Decimal
 
 
 @define(frozen=True, slots=True)
 class OwnerAdvances:
-    """What one owner advanced, less refunds, and what was repaid."""
+    """One owner's advances and repayments, newest first, and their totals."""
 
     person_id: UUID
-    advanced: Decimal
-    repaid: Decimal
+    entries: tuple[AdvanceEntry, ...]
+
+    def _total(self, kind: AdvanceEntryKind) -> Decimal:
+        return sum((e.amount for e in self.entries if e.kind == kind), ZERO)
+
+    @property
+    def advanced(self) -> Decimal:
+        """What the owner advanced, less refunds."""
+        return self._total("purchase")
+
+    @property
+    def repaid(self) -> Decimal:
+        return ZERO - self._total("repayment")
 
     @property
     def owed(self) -> Decimal:
         """What the joint account still owes; negative when it overpaid."""
         return self.advanced - self.repaid
+
+
+@define(frozen=True, slots=True)
+class AdvancesSection:
+    """Each owner's advances, in persons order, and the joint payments that
+    may repay an owner but don't say which."""
+
+    owners: tuple[OwnerAdvances, ...]
+    unattributed: tuple[AdvanceEntry, ...]
 
 
 def with_advance_split(tx: Transaction) -> Transaction:
@@ -60,7 +103,8 @@ def is_uncounted_advance(tx: Transaction, non_spending_categories: Set[str]) -> 
 
 
 def _owner_by_label(persons: Iterable[Person]) -> dict[str, UUID]:
-    return {f"{REPAYS_TAG_PREFIX}{slugify(p.name)}": p.id for p in persons}
+    slugs = {p.id: slugify(p.name) for p in persons}
+    return {f"{REPAYS_TAG_PREFIX}{slug}": id for id, slug in slugs.items() if slug}
 
 
 def check_repays_labels(tags: Iterable[str], persons: Sequence[Person]) -> None:
@@ -74,24 +118,95 @@ def check_repays_labels(tags: Iterable[str], persons: Sequence[Person]) -> None:
             raise ValueError(f"{tag!r} names nobody; use {' or '.join(owners)}")
 
 
-def compute_advances(
+def _entry(tx: Transaction) -> AdvanceEntry:
+    """A purchase or a repayment as an entry. Money out of the joint account
+    lowers what it owes; an owner's own money out raises it."""
+    joint = is_joint_row(tx)
+    return AdvanceEntry(
+        id=tx.id,
+        date=tx.date,
+        kind="repayment" if joint else "purchase",
+        account_name=tx.account,
+        merchant=tx.merchant,
+        notes=tx.notes,
+        amount=tx.amount if joint else ZERO - tx.amount,
+    )
+
+
+def _repaid_owner(tx: Transaction, owners: Mapping[str, UUID]) -> UUID | None:
+    """The owner a repayment names, or None when it names neither or both."""
+    named = [owners[t] for t in tx.tags if t in owners]
+    return named[0] if len(named) == 1 else None
+
+
+def owner_advances(
     rows: Iterable[Transaction],
     persons: Sequence[Person],
     non_spending_categories: Set[str],
 ) -> tuple[OwnerAdvances, ...]:
     """Each owner's advances and repayments, in the order of `persons`.
 
-    Excluded and settlement rows count nowhere, nor does a repayment whose
-    label names neither owner.
+    Excluded and settlement rows count nowhere, nor does a repayment that
+    does not name one owner.
     """
-    advanced = {p.id: ZERO for p in persons}
-    repaid = dict(advanced)
+    entries: dict[UUID, list[AdvanceEntry]] = {p.id: [] for p in persons}
     owners = _owner_by_label(persons)
-    for tx in filter(is_reconciliation_relevant, rows):
+    for tx in newest_first(filter(is_reconciliation_relevant, rows)):
         if is_repayment_row(tx):
-            owner = next((owners[t] for t in tx.tags if t in owners), None)
+            owner = _repaid_owner(tx, owners)
             if owner is not None:
-                repaid[owner] -= tx.amount
+                entries[owner].append(_entry(tx))
         elif is_advance_row(tx) and in_spending_category(tx, non_spending_categories):
-            advanced[payer_of(tx)] -= tx.amount
-    return tuple(OwnerAdvances(p.id, advanced[p.id], repaid[p.id]) for p in persons)
+            entries[payer_of(tx)].append(_entry(tx))
+    return tuple(OwnerAdvances(p.id, tuple(entries[p.id])) for p in persons)
+
+
+def _take_landing(tx: Transaction, landings: list[Transaction]) -> bool:
+    """Find the row where a transfer out landed in another joint account, the
+    nearest in time, and take it from `landings`. False when there is none."""
+    twins = [
+        row
+        for row in landings
+        if row.amount == -tx.amount
+        and row.account_id != tx.account_id
+        and abs(row.date - tx.date) <= _LANDING_WINDOW
+    ]
+    if not twins:
+        return False
+    landings.remove(min(twins, key=lambda row: abs(row.date - tx.date)))
+    return True
+
+
+def unattributed_payouts(
+    joint_rows: Iterable[Transaction],
+    persons: Sequence[Person],
+    non_spending_categories: Set[str],
+) -> tuple[AdvanceEntry, ...]:
+    """Joint payments that may repay an owner but don't say which, newest
+    first: a repayment that does not name one owner, and a transfer out with no
+    label that did not land in another joint account. Any other label (`pot:`,
+    `loan:`) says what a transfer is for."""
+    owners = _owner_by_label(persons)
+    rows = newest_first(filter(is_reconciliation_relevant, joint_rows))
+    transfers = [
+        tx
+        for tx in rows
+        if not is_repayment_row(tx)
+        and not in_spending_category(tx, non_spending_categories)
+    ]
+    landings = [tx for tx in transfers if tx.amount > 0 and depositor_of(tx) is None]
+    # A labelled move takes its own landing first, so it can't hide a payment.
+    outgoing = sorted(
+        (tx for tx in transfers if tx.amount < 0),
+        key=lambda tx: not namespaced_tags(tx.tags),
+    )
+    unexplained = {
+        tx.id
+        for tx in outgoing
+        if not _take_landing(tx, landings) and not namespaced_tags(tx.tags)
+    } | {
+        tx.id
+        for tx in rows
+        if is_repayment_row(tx) and _repaid_owner(tx, owners) is None
+    }
+    return tuple(_entry(tx) for tx in rows if tx.id in unexplained)

@@ -74,6 +74,9 @@ COPY --chown=couplefins:couplefins src/ src/
 COPY --chown=couplefins:couplefins alembic/ alembic/
 COPY --chown=couplefins:couplefins alembic.ini ./
 
+# The agent tool explain_joint_paybacks answers with this file.
+COPY --chown=couplefins:couplefins docs/advances.md docs/advances.md
+
 
 COPY --chown=couplefins:couplefins --from=node-builder /app/web/dist web/dist/
 

@@ -203,10 +203,42 @@ export function makeHouseResponse(
         },
       ],
     },
-    advances: [
-      { person_id: ALICE_ID, advanced: 1100, repaid: 900, owed: 200 },
-      { person_id: BOB_ID, advanced: 500, repaid: 550, owed: -50 },
-    ],
+    advances: {
+      owners: [
+        {
+          person_id: ALICE_ID,
+          advanced: 1100,
+          repaid: 900,
+          owed: 200,
+          entries: [
+            {
+              id: "adv-2",
+              date: "2026-10-05",
+              account_name: "Joint checking",
+              merchant: "Card payment",
+              notes: "Pays for the fridge",
+              amount: -900,
+            },
+            {
+              id: "adv-1",
+              date: "2026-10-02",
+              account_name: "Alice's card",
+              merchant: "Appliance store",
+              notes: "",
+              amount: 1100,
+            },
+          ],
+        },
+        {
+          person_id: BOB_ID,
+          advanced: 500,
+          repaid: 550,
+          owed: -50,
+          entries: [],
+        },
+      ],
+      unattributed: [],
+    },
     recent_activity: [
       {
         id: "act-1",

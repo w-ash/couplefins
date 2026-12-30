@@ -136,16 +136,28 @@ export function BulkEditToolbar({
 
   async function apply() {
     const transaction_ids = [...selectedIds];
-    try {
-      // Tags first: a row's tags decide whether it takes a split.
+    const saveTags = async () => {
       if (selectedTags.length > 0)
         await tagsMutation.mutateAsync({
           data: { transaction_ids, action: tagAction, tags: selectedTags },
         });
+    };
+    const saveFields = async () => {
       if (Object.keys(update).length > 0)
         await updateMutation.mutateAsync({
           data: { transaction_ids, ...update },
         });
+    };
+    try {
+      // The server refuses a split on a row tagged joint, so a removed tag
+      // goes before the split and an added one after it.
+      if (tagAction === "remove") {
+        await saveTags();
+        await saveFields();
+      } else {
+        await saveFields();
+        await saveTags();
+      }
     } catch {
       return; // The mutation's error shows below.
     }

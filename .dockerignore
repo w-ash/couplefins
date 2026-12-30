@@ -12,6 +12,7 @@
 !src/**
 !alembic
 !alembic/**
+!docs/advances.md
 
 
 # --- Frontend build inputs (node-builder does `COPY web/ ./`) ---

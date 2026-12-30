@@ -192,6 +192,7 @@ when, put no amount in a title or field, and report each field's outcome.
 | `set_place` | `home:write` | `{place, name, other_names, part_of, area_key, why, source, agent_label, dry_run}`; adds a place (no `place`) or changes the one named; applies at once (v1.18.0; `area_key` v1.19.0) |
 | `add_item_place` | `home:write` | `{item, place, why, source, agent_label, dry_run}`; puts the item at the place; applies at once (v1.18.0) |
 | `end_item_place` | `home:write` | `{item, place, why, source, agent_label, dry_run}`; ends the item at the place; applies at once (v1.18.0) |
+| `explain_joint_paybacks` | `home:read` | No input: `{definition}`, the text of [advances.md](advances.md): how a purchase the joint account pays back is counted. Rules only, no amounts (v1.21.0) |
 | `list_phases` | `home:read` | No input: the phases in order, `{phases: [{id, name, position, starts_on, ends_on}]}` (v1.19.0) |
 | `set_phase` | `home:write` | `{phase, name, position, starts_on, ends_on, why, source, agent_label, dry_run}`; adds a phase (no `phase`) or changes the one named; applies at once (v1.19.0) |
 | `move_item` | `home:write` | `{item, type, parent, why, source, agent_label, dry_run}`; a new parent or type, the ref and status kept; applies at once (v1.19.0) |

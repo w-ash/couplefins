@@ -600,7 +600,7 @@ describe("TransactionsPage", () => {
       action: "add",
       tags: ["trip"],
     });
-    expect(order).toEqual(["tags", "update"]);
+    expect(order).toEqual(["update", "tags"]);
   });
 
   it("says the joint account pays for an advance and offers no split", async () => {

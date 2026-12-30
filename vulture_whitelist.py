@@ -140,6 +140,7 @@ if TYPE_CHECKING:
         PreviewTransaction,
         UploadCsvResult,
     )
+    from src.domain.advances import AdvancesSection
     from src.domain.insights import GroupComparison, SpendingFlowCell
     from src.domain.ledger import LedgerMonth
 
@@ -150,6 +151,7 @@ if TYPE_CHECKING:
     PreviewCsvResult.changed_transactions
     PreviewCsvResult.removed_transactions
     PreviewCsvResult.uncounted_advances
+    AdvancesSection.unattributed  # serialized in GET /house
     UploadCsvResult.new_count
     UploadCsvResult.removed_count
     HistoryEntry.headline

@@ -227,6 +227,27 @@ describe("OwnershipPage", () => {
     const [, alice, bob] = within(section).getAllByRole("row");
     expect(alice).toHaveTextContent("Alice$1,100.00$900.00$200.00");
     expect(bob).toHaveTextContent("Bob$500.00$550.00-$50.00");
+    // The rows behind a figure sit under a disclosure; none shows for no rows.
+    expect(within(section).getByText("Alice: 2 rows")).toBeInTheDocument();
+    expect(
+      within(section).getByText(/Pays for the fridge/),
+    ).toBeInTheDocument();
+    expect(within(section).queryByText(/^Bob: /)).not.toBeInTheDocument();
+    expect(within(section).queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("flags joint payments that may repay someone but do not say whom", async () => {
+    const house = makeHouseResponse({ example_sections: [] });
+    const [payoff] = house.advances.owners[0].entries;
+    serveHouse({
+      ...house,
+      advances: { ...house.advances, unattributed: [{ ...payoff, id: "u-1" }] },
+    });
+    renderWithProviders(<OwnershipPage />);
+
+    const flag = await screen.findByRole("status");
+    expect(flag).toHaveTextContent("1 joint payment to label");
+    expect(flag).toHaveTextContent("Card payment");
   });
 
   it("says so when a list is empty", async () => {
