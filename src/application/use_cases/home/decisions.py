@@ -153,7 +153,8 @@ async def confirm_decision(
 async def reopen_decision(
     uow: UnitOfWorkProtocol, ctx: WriteContext, decision_id: UUID
 ) -> Item:
-    """Return a decision and its options to pending; unstarted work waits again."""
+    """Return a decision and its options to pending; unstarted work waits again. An
+    option merged into another item stays merged."""
     await uow.parties.lock_names()  # a party merge waits: these save whole items
     recorder = ChangeRecorder.start(ctx)
     decision = await require_item(uow, decision_id)
@@ -166,7 +167,9 @@ async def reopen_decision(
     }
     items = await uow.items.list_all()
     for option in [
-        i for i in items if i.parent_id == decision.id and i.type == "option"
+        i
+        for i in items
+        if i.parent_id == decision.id and i.type == "option" and i.status != "merged"
     ]:
         await _set(uow, recorder, option, "open")
         for work in descendants(option.id, items):

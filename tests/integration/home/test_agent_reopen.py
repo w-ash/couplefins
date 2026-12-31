@@ -3,6 +3,8 @@
 from typing import Any
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.integration.conftest import login_as_bob
 from tests.integration.home._home import agent_changes, read_all, read_history
@@ -30,12 +32,12 @@ async def _statuses(w: World) -> dict[str, str]:
     return {t: (await w.item(t))["status"] for t in TITLES}
 
 
-async def _choose(w: World, option: str = "Oak") -> None:
+async def _choose(w: World) -> None:
     out = await w.call(
         "choose_option",
         decision=w.refs["Which wood"],
-        options=[w.refs[option]],
-        outcome=f"{option}, it lasts",
+        options=[w.refs["Oak"]],
+        outcome="Oak, it lasts",
         **SAID,
     )
     assert out["status"] == "final", out
@@ -224,6 +226,72 @@ async def test_a_change_undone_since_does_not_stop_the_undo() -> None:
         assert await w.undo_last("Order cedar") is True
         assert await w.undo_last("Which wood") is True
         assert await _statuses(w) == SETTLED
+
+
+async def test_a_move_put_back_and_then_made_again_stops_the_undo() -> None:
+    """The agent takes its move of Oak back, and Alice undoes that: Oak is away."""
+    async with mcp_app() as client:
+        w = await _world(client)
+        await _settled(w)
+        await w.add("Which stain", "decision", "Fence")
+        await _reopen(w)
+        move = {
+            "kind": "move_item",
+            "item": w.refs["Oak"],
+            "type": "option",
+            "parent": w.refs["Which stain"],
+        }
+        batch = (await w.call("apply_batch", changes=[move], **SAID))["batch"]
+        await w.call("undo_batch", batch=batch, **SAID)
+        assert await w.undo_last("Oak") is True
+        assert (await w.item("Oak"))["parent_id"] == w.ids["Which stain"]
+        assert await w.undo_last("Which wood") is False
+        assert (await w.item("Which wood"))["status"] == "open"
+
+
+async def test_a_choice_made_and_undone_since_does_not_stop_the_undo() -> None:
+    async with mcp_app() as client:
+        w = await _world(client)
+        await _settled(w)
+        await _reopen(w)
+        await w.call(
+            "choose_option", decision=w.refs["Which wood"],
+            options=[w.refs["Cedar"]], **SAID,
+        )  # fmt: skip
+        assert await w.undo_last("Which wood") is True
+        assert await _statuses(w) == REOPENED
+        assert await w.undo_last("Which wood") is True
+        assert await _statuses(w) == SETTLED
+
+
+@pytest.mark.parametrize("erased", [False, True])
+async def test_a_choice_only_in_words_comes_back_unless_an_option_was_erased(
+    erased: bool, db_session: AsyncSession
+) -> None:
+    """An imported decision can be settled with none of its options chosen."""
+    async with mcp_app() as client:
+        w = await _world(client)
+        await _settled(w)
+        await db_session.execute(
+            text("UPDATE items SET status = 'dropped' WHERE id = :id"),
+            {"id": w.ids["Oak"]},
+        )
+        await db_session.commit()
+        await _reopen(w)
+        if erased:
+            await w.call("delete_item", item=w.refs["Cedar"], **SAID)
+        assert await w.undo_last("Which wood") is not erased
+
+
+async def test_an_option_merged_since_the_choice_stays_merged() -> None:
+    async with mcp_app() as client:
+        w = await _world(client)
+        await _settled(w)
+        merge = {"kind": "merge_item", "item": w.refs["Cedar"], "into": w.refs["Oak"]}
+        await w.call("apply_batch", changes=[merge], **SAID)
+        out = await _reopen(w)
+        assert [r["ref"] for r in out["reopened"]] == [w.refs["Oak"]]
+        assert (await w.item("Cedar"))["status"] == "merged"
 
 
 async def test_a_choice_on_a_final_decision_says_who_may_have_it_reopened() -> None:

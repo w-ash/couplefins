@@ -578,16 +578,15 @@ async def agent_choose(
 
 
 # Words in quotation marks, straight or curly; an inch mark opens no quote.
-_QUOTE: Final = re.compile(r'(?<!\w)"([^"]*\w[^"]*)"|“([^”]*\w[^”]*)”')
+_QUOTE: Final = re.compile(r'(?<!\w)"([^"]*)"|“([^“”]*)”')
+_WORD: Final = re.compile(r"\w")
 
 
 def _quotes_a_request(why: str, titles: Iterable[str]) -> bool:
     """Whether the why quotes words that are more than one of the titles."""
     named = {fold_name(t) for t in titles}
-    return any(
-        fold_name(straight or curly) not in named
-        for straight, curly in cast(list[tuple[str, str]], _QUOTE.findall(why))
-    )
+    quoted = (a or b for a, b in cast(list[tuple[str, str]], _QUOTE.findall(why)))
+    return any(_WORD.search(q) and fold_name(q) not in named for q in quoted)
 
 
 @define(frozen=True, slots=True)

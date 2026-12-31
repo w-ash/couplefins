@@ -332,7 +332,7 @@ async def _undo_reopening(
     """Undo an agent's Reopen whole: the decision, its options, and their work get back
     the statuses they had. False, and nothing written, when the choice would not come
     back as it was (``_choice_moved``)."""
-    if await _choice_moved(uow, reopening, items):
+    if await _choice_moved(uow, ctx, reopening, items):
         return False
     recorder = ChangeRecorder.start(ctx)
     for c in reopening:
@@ -349,30 +349,46 @@ async def _undo_reopening(
 
 
 async def _choice_moved(
-    uow: UnitOfWorkProtocol, reopening: tuple[Change, ...], items: Mapping[UUID, Item]
+    uow: UnitOfWorkProtocol,
+    ctx: WriteContext,
+    reopening: tuple[Change, ...],
+    items: Mapping[UUID, Item],
 ) -> bool:
-    """Whether the choice a Reopen opened changed since: the status of something it
-    opened, the outcome, or what is under the decision (an item added, moved, given
-    another type, or the chosen option erased)."""
-    opened = {c.record_id for c in reopening}
-    options = [c for c in reopening if items[c.record_id].type == "option"]
-    if options and all(c.old_value != "decided" for c in options):
+    """Whether the choice a Reopen opened would not come back as it was: something it
+    opened has another status, someone chose since, or the outcome or what is under the
+    decision changed (an item added, moved, given another type, or erased). A change
+    taken back since counts for nothing."""
+    opened = {c.record_id: items[c.record_id] for c in reopening}
+    if any(opened[c.record_id].status != c.new_value for c in reopening):
         return True
     under = {d.id for i in opened for d in descendants(i, items.values())}
-    since = {
-        c.id: c
-        for c in await uow.changes.list_for_records([*(opened | under)])
+    since = [
+        c
+        for c in await uow.changes.list_for_records([*(opened.keys() | under)])
         if c.record_kind == ITEM and c.at > reopening[0].at
-    }
-    # An undo of a change made since leaves things as the Reopen did.
+    ]
+    if any(
+        c.field == "status" and c.new_value in SETTLED and c.state == "applied"
+        for c in since
+    ):
+        return True
+    newest: dict[tuple[UUID, str], Change] = {}
+    oldest: dict[tuple[UUID, str], Change] = {}
+    for c in since:  # newest first
+        if c.field in {"type", "parent_id", "outcome"}:
+            newest.setdefault((c.record_id, c.field), c)
+            oldest[c.record_id, c.field] = c
+    if any(c.new_value != oldest[key].old_value for key, c in newest.items()):
+        return True
+    options = [c for c in reopening if opened[c.record_id].type == "option"]
+    if not options or any(c.old_value == "decided" for c in options):
+        return False
+    # No chosen option is left: one was erased since, or the choice was only in words.
     return any(
-        c.state == "applied"
-        and c.reverses_change_id not in since
-        and (
-            c.field in {"type", "parent_id", "outcome"}
-            or (c.field == "status" and c.record_id in opened)
+        c.field == "deleted" and c.at > reopening[0].at
+        for c in await uow.changes.list_by_actor_between(
+            "agent", reopening[0].at, ctx.at
         )
-        for c in since.values()
     )
 
 
