@@ -773,6 +773,7 @@ NOT_IN_CHAT: Final[Mapping[str, str]] = MappingProxyType({
             "agent_merge_item",
             "agent_delete_item",
             "agent_choose",
+            "agent_reopen",
         ),
         "Agents' writes, on the remote MCP endpoint only.",
     ),

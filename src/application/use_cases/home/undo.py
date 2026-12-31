@@ -42,6 +42,7 @@ from src.application.use_cases._shared.home_writes import (
     as_text,
     field_value,
     lock_order,
+    patched,
     require_item_for_update,
 )
 from src.application.use_cases._shared.one_commit import one_commit
@@ -53,6 +54,7 @@ from src.application.use_cases.home.items import (
     reviews,
     unmerge,
 )
+from src.application.use_cases.home.reads import SETTLED
 from src.application.use_cases.home.undo_records import (
     ON_ITEM,
     RECORDS,
@@ -304,6 +306,76 @@ def _owner_before(
     return owner_of(parent, items) if parent else None
 
 
+async def _reopening(
+    uow: UnitOfWorkProtocol, write: tuple[Change, ...]
+) -> tuple[Change, ...]:
+    """Every applied change of the agent's Reopen the write is part of, else none. Only
+    Reopen moves a status from Decided or Final to open."""
+    first = write[0]
+    if first.actor_kind != "agent" or all(c.field != "status" for c in write):
+        return ()
+    call = await call_changes(uow, first.actor_kind, first.at, first.token_name)
+    applied = tuple(c for c in call if c.state == "applied")
+    reopens = any(
+        c.field == "status" and c.old_value in SETTLED and c.new_value == "open"
+        for c in applied
+    )
+    return applied if reopens else ()
+
+
+async def _undo_reopening(
+    uow: UnitOfWorkProtocol,
+    ctx: WriteContext,
+    reopening: tuple[Change, ...],
+    items: Mapping[UUID, Item],
+) -> bool:
+    """Undo an agent's Reopen whole: the decision, its options, and their work get back
+    the statuses they had. False, and nothing written, when the choice would not come
+    back as it was (``_choice_moved``)."""
+    if await _choice_moved(uow, reopening, items):
+        return False
+    recorder = ChangeRecorder.start(ctx)
+    for c in reopening:
+        item = await require_item_for_update(uow, c.record_id)
+        await uow.items.save(patched(item, {"status": c.old_value}))
+        recorder.record(
+            ITEM, item.id, "status", c.new_value, c.old_value, reverses=c.id
+        )
+    await recorder.save(uow)
+    for c in reopening:
+        await uow.changes.save(evolve(c, state="undone"))
+    await uow.commit()
+    return True
+
+
+async def _choice_moved(
+    uow: UnitOfWorkProtocol, reopening: tuple[Change, ...], items: Mapping[UUID, Item]
+) -> bool:
+    """Whether the choice a Reopen opened changed since: the status of something it
+    opened, the outcome, or what is under the decision (an item added, moved, given
+    another type, or the chosen option erased)."""
+    opened = {c.record_id for c in reopening}
+    options = [c for c in reopening if items[c.record_id].type == "option"]
+    if options and all(c.old_value != "decided" for c in options):
+        return True
+    under = {d.id for i in opened for d in descendants(i, items.values())}
+    since = {
+        c.id: c
+        for c in await uow.changes.list_for_records([*(opened | under)])
+        if c.record_kind == ITEM and c.at > reopening[0].at
+    }
+    # An undo of a change made since leaves things as the Reopen did.
+    return any(
+        c.state == "applied"
+        and c.reverses_change_id not in since
+        and (
+            c.field in {"type", "parent_id", "outcome"}
+            or (c.field == "status" and c.record_id in opened)
+        )
+        for c in since.values()
+    )
+
+
 async def _undo_choice(
     uow: UnitOfWorkProtocol,
     ctx: WriteContext,
@@ -319,7 +391,10 @@ async def _undo_choice(
         (
             c
             for c in await uow.changes.list_for_records([decision.id])
-            if c.field == "status" and c.state == "applied"
+            if c.field == "status"
+            and c.state == "applied"
+            # An undo brought an older change back: that one stands.
+            and c.reverses_change_id is None
         ),
         None,
     )
@@ -371,7 +446,8 @@ async def undo_change(
     or its owner before the write (``reviews_write``); the capture's person may also
     undo a write that only filed their capture. A person's own write: they undo it,
     whoever owns the item. A party merge undoes whole, from any
-    change it made, by either person (``undo_merge``). A
+    change it made, by either person (``undo_merge``), and so does an agent's Reopen, by
+    the reviewer of any item it opened (``_undo_reopening``). A
     person's filing or dismissal of a capture (the change on the capture): as
     ``check_capture_actor`` allows."""
     if ctx.actor.kind != "person":
@@ -414,6 +490,8 @@ async def undo_change(
     decision = await _chosen_in(uow, write, item, items)
     if decision is not None:
         return await _undo_choice(uow, ctx, write[0], decision, items)
+    if reopening := await _reopening(uow, write):
+        return await _undo_reopening(uow, ctx, reopening, items)
     if not await _reverse(uow, ctx, item, write, undo):
         return False
     await uow.commit()

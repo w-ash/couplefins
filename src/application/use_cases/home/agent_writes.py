@@ -17,6 +17,7 @@ runs every check the write runs.
 
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
+import re
 from types import MappingProxyType
 from typing import Final, cast
 from uuid import UUID
@@ -35,7 +36,7 @@ from src.application.use_cases._shared.home_writes import (
     require_item_for_update,
 )
 from src.application.use_cases._shared.one_commit import one_commit
-from src.application.use_cases.home.decisions import choose_options
+from src.application.use_cases.home.decisions import choose_options, reopen_decision
 from src.application.use_cases.home.item_dates import SetDateCommand, set_date
 from src.application.use_cases.home.item_places import add_item_place, end_item_place
 from src.application.use_cases.home.items import (
@@ -62,6 +63,7 @@ from src.domain.entities.home import (
     Change,
     DateKind,
     Item,
+    ItemStatus,
     ItemType,
     Party,
     PartyKind,
@@ -573,6 +575,52 @@ async def agent_choose(
     decision = await find_item(uow, command.decision)
     options = [(await find_item(uow, o)).id for o in command.options]
     return await choose_options(uow, ctx, decision.id, options, command.outcome)
+
+
+# Words in quotation marks, straight or curly; an inch mark opens no quote.
+_QUOTE: Final = re.compile(r'(?<!\w)"([^"]*\w[^"]*)"|“([^”]*\w[^”]*)”')
+
+
+def _quotes_a_request(why: str, titles: Iterable[str]) -> bool:
+    """Whether the why quotes words that are more than one of the titles."""
+    named = {fold_name(t) for t in titles}
+    return any(
+        fold_name(straight or curly) not in named
+        for straight, curly in cast(list[tuple[str, str]], _QUOTE.findall(why))
+    )
+
+
+@define(frozen=True, slots=True)
+class AgentReopenResult:
+    """The decision, open again, the status it had, and each option and piece of work
+    that is open again with it, as it was before."""
+
+    decision: Item
+    was: ItemStatus
+    reopened: tuple[Item, ...]
+
+
+async def agent_reopen(
+    uow: UnitOfWorkProtocol, ctx: WriteContext, key: str
+) -> AgentReopenResult:
+    """Reopen a decided or final decision at once (``reopen_decision``), when an owner
+    asked for it. The why quotes the owner's words: the app can't check them, but the
+    owner reads them on the review page, beside the Undo."""
+    _require_agent(ctx)
+    # Before the items are read, as ``reopen_decision`` locks.
+    await uow.parties.lock_names()
+    decision = await find_item(uow, key)
+    under = descendants(decision.id, await uow.items.list_all())
+    if not _quotes_a_request(ctx.why, [i.title for i in (decision, *under)]):
+        raise ValidationError(
+            "Reopen a decision only when an owner asks: why quotes the owner's own "
+            "words, in quotation marks, not only a title"
+        )
+    saved = await reopen_decision(uow, ctx, decision.id)
+    now = {i.id: i.status for i in await uow.items.list_all()}
+    return AgentReopenResult(
+        saved, decision.status, tuple(i for i in under if now[i.id] != i.status)
+    )
 
 
 # The fields a batch orders by: a project's phase and priority, an item's position.

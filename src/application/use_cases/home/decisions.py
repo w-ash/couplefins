@@ -11,7 +11,8 @@ as it is and is flagged.
 
 An agent chooses for the person its token acts for, who asked for the choice: it lands
 Final whatever the decider rule, so no one is asked to confirm it, and the decision's
-owner can undo it.
+owner can undo it. An agent reopens a decision when an owner asks, in words its why
+quotes (``agent_reopen``); one Undo takes the whole reopening back.
 """
 
 from collections.abc import Sequence
@@ -82,7 +83,10 @@ async def choose_options(
     if decision.type != "decision":
         raise ValidationError("Only a decision has options to choose")
     if decision.status not in OPEN_STATUSES:
-        raise ValidationError(f"This decision is {decision.status}; reopen it first")
+        raise ValidationError(
+            f"This decision is {decision.status}; reopen it first, which an agent does "
+            "only when an owner asks for it"
+        )
     items = await uow.items.list_all()
     options = [i for i in items if i.parent_id == decision.id and i.type == "option"]
     chosen = set(option_ids)
@@ -128,7 +132,14 @@ async def confirm_decision(
         raise ValidationError("Only a decided decision can be confirmed")
     history = await uow.changes.list_for_records([decision.id])
     chose = next(
-        (c for c in history if c.field == "status" and c.new_value == "decided"),
+        (
+            c
+            for c in history
+            if c.field == "status"
+            and c.new_value == "decided"
+            # An undo brings a choice back; whoever undid did not choose.
+            and c.reverses_change_id is None
+        ),
         None,
     )
     if chose is not None and (chose.person_id or chose.for_person_id) == confirmer:

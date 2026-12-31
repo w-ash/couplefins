@@ -1,13 +1,16 @@
-"""An agent's new item lands open at once, a project or decision with an owner."""
+"""An agent's new item lands open at once, a project or decision with an owner; its
+Reopen needs the owner's words."""
 
 from unittest.mock import AsyncMock
 from uuid import UUID
 
+from attrs import evolve
 import pytest
 
 from src.application.use_cases.home.agent_writes import (
     AgentCreateCommand,
     agent_create_item,
+    agent_reopen,
 )
 from src.domain.entities.home import NOT_RECORDED, Item, ItemType
 from src.domain.exceptions import ValidationError
@@ -89,3 +92,42 @@ async def test_a_decider_not_recorded_is_refused() -> None:
                 fields={"decided_by": NOT_RECORDED},
             ),
         )
+
+
+@pytest.mark.parametrize(
+    ("why", "quotes"),
+    [
+        ('Alice asked: "reopen the deck"', True),
+        ("Alice asked: “reopen the deck”", True),
+        ("Alice asked to reopen the deck", False),
+        ("The deck's price changed, it's worth another look", False),
+        ('Alice asked: ""', False),
+        ('Alice asked: " ... "', False),
+        ('The 6" posts are gone', False),
+        ('It fits 12" and 14" posts now', False),
+        ('Reopening "Which wood", since prices changed', False),
+        ('Reopening "Which wood": Alice said "look at it again"', True),
+    ],
+)
+async def test_a_reopen_needs_the_owners_words_in_quotes(
+    why: str, quotes: bool
+) -> None:
+    uow = _uow()
+    decision = make_item(
+        type="decision",
+        title="Which wood",
+        parent_id=PROJECT.id,
+        pick="one",
+        status="final",
+        owner_person_id=ALICE.id,
+    )
+    uow.items.get_by_ref.return_value = decision
+    uow.items.get_by_id.return_value = decision
+    uow.items.list_all.return_value = [PROJECT, decision]
+    ctx = evolve(make_agent_context(), why=why)
+    if quotes:
+        assert (await agent_reopen(uow, ctx, "W-1")).decision.status == "open"
+    else:
+        with pytest.raises(ValidationError, match="owner's own words"):
+            await agent_reopen(uow, ctx, "W-1")
+        uow.items.save.assert_not_awaited()

@@ -184,6 +184,7 @@ when, put no amount in a title or field, and report each field's outcome.
 | `add_item` | `home:write` | `{type, title, parent, fields, why, source, agent_label, dry_run}`; the item lands open |
 | `set_item_date` | `home:write` | `{item, kind, value, expect, why, source, agent_label, dry_run}`; applies at once |
 | `choose_option` | `home:write` | `{decision, options, outcome, why, source, agent_label, dry_run}`; records a decision's choice as the token's person; applies at once (v1.19.0) |
+| `reopen_decision` | `home:write` | `{decision, why, source, agent_label, dry_run}`; reopens a decided or final decision when an owner asks, whose words `why` quotes; applies at once (v1.21.1) |
 | `add_blocker` | `home:write` | `{item, blocker, why, source, agent_label, dry_run}` |
 | `end_blocker` | `home:write` | `{item, blocker, why, source, agent_label, dry_run}`; ends the blocker between the two; applies at once (v1.20.10) |
 | `file_capture` | `home:write` | `{capture, item, type, title, parent, why, agent_label, dry_run}`; files one capture onto an item or as a new item, which lands open |
@@ -200,13 +201,13 @@ when, put no amount in a title or field, and report each field's outcome.
 | `undo_batch` | `home:write` | `{batch, why, source, agent_label, dry_run}`; takes back a whole `apply_batch`, all or nothing (v1.20.5) |
 | `delete_item` | `home:write` | `{item, why, source, agent_label, dry_run}`; erases an item, everything under it, and every trace of them; no undo (v1.20.6) |
 
-A token sees only the tools its scopes allow: `agent-read` the four read tools,
-`agent-write` all twenty-one. A write tool called with an `agent-read` token answers
+A token sees only the tools its scopes allow: `agent-read` the five read tools,
+`agent-write` all twenty-three. A write tool called with an `agent-read` token answers
 `FORBIDDEN` and writes nothing; an unknown tool answers `NOT_FOUND`. The server names
 itself `couplefins-home`.
 
 Each listed tool carries annotations, which a client such as claude.ai groups tools by:
-the four read tools are `readOnlyHint: true`, `destructiveHint: false`; `add_item`,
+the five read tools are `readOnlyHint: true`, `destructiveHint: false`; `add_item`,
 `add_blocker`, `add_item_place`, and `file_capture`, which only add, are
 `readOnlyHint: false`, `destructiveHint: false`; every other write, which changes or
 ends what is there, is `readOnlyHint: false`, `destructiveHint: true`. They are hints:
@@ -261,6 +262,10 @@ Replies are one JSON object in the result's text:
 - `choose_option`: `{"dry_run", "outcome", "ref", "status"}`, `status` the
   decision's after the choice (`final`), `outcome` `applied` (`would
   apply` on a dry run).
+- `reopen_decision`: `{"dry_run", "outcome", "ref", "status", "was", "reopened": [{"ref",
+  "title", "type", "was"}]}`: `status` the decision's now (`open`) and `was` the one it
+  had; `reopened` lists each option and piece of work under it that opens again, with the
+  status it had.
 - `add_blocker`: `{"dry_run": false, "linked": true}`, or `{"dry_run": true,
   "would_link": true}`; a link that exists answers `linked` and adds nothing.
 - `end_blocker`: `{"dry_run", "ref", "blocker", "ended"}`, `ref` and `blocker` the two
@@ -385,10 +390,23 @@ Choosing (v1.19.0). `choose_option` records a decision's choice, as the Home pag
 named in `options` (refs) are decided, the others and their open, on-hold, or Proposed
 work are dropped, and the decision lands `final` whatever its `decided_by` says, so no
 one is asked to confirm it. A pick-one decision takes one option; a decision with no options takes
-`outcome` in words. Refused: a decision not open or on hold (reopen it first on the
-Home page), an option not the decision's, no option for a decision that has some, two
+`outcome` in words. Refused: a decision that is final (reopen it first,
+below), dropped, or Proposed, an option not the decision's, no option for a decision that has some, two
 for a pick-one decision. The decision's owner undoes it on the review page, which
 reopens the decision as Reopen does.
+
+Reopening (v1.21.1). `reopen_decision` reopens a decided or final decision, as the Home
+page's Reopen does, only when an owner asks for it. `why` quotes the owner's own words in
+quotation marks (straight or curly), and `source` says who said them, where, and when; a
+`why` with no quote, or one that quotes only a title, is refused, on a dry run too. The app can't check that the words were
+said: it keeps them on each change, with the agent, its label, and the person the token
+acts for, where the review page shows them beside the Undo. The decision and its options
+are open again, and so is dropped work under the options that has no `started` date. The
+`outcome` text stays, and what waits on the decision waits again. Refused: a decision
+neither decided nor final. One Undo on the review page, from any part of the reopening,
+gives the decision, its options, and their work the statuses they had, and the choice
+stands as made by who made it; it writes nothing once one of those statuses, the
+`outcome`, or what is under the decision changed.
 
 Phases and order (v1.19.0). A phase is a stage of the household's work: a name, a
 `position` (its place in the order, 0 or more), and an optional `starts_on` and
@@ -711,13 +729,23 @@ Before and after v1.20.10, for the agents on this endpoint:
 - An `agent-write` token lists twenty-one tools instead of twenty. A client that checks
   the list for an exact set adds the one.
 
+Before and after v1.21.1, for the agents on this endpoint:
+
+- Before: only a person could reopen a decided or final decision, on the Home pages.
+- After: `reopen_decision` reopens one when an owner asks (Reopening, above). A plain
+  write to or from `decided` or `final` stays refused, and the refusal of a move out of
+  them names the tool.
+- An `agent-write` token lists twenty-three tools instead of twenty-two (v1.21.0 added
+  `explain_joint_paybacks`). A client that checks the list for an exact set adds the one.
+
 Status moves are one table for people and agents (`STATUS_MOVES` in
 `src/domain/home_tiers.py`). A plain write moves an item among `proposed`, `open`,
 `on_hold`, `done`, and `dropped`, and a new item starts `proposed`, `open`, or `on_hold`
 (an agent's new item starts `open`). Every other plain move is refused for everyone:
 `done` on a decision or option, to or from `decided` or `final` (a choice is recorded
-with Choose, or `choose_option`; a person reopens a decision with Reopen, and
-"Reopen the decision to change its status" answers any other move out of them), to
+with Choose, or `choose_option`; a decision reopens with
+Reopen, or `reopen_decision` when an owner asks, and "Reopen the decision to change its
+status", which names that tool, answers any other move out of them), to
 `merged` (a merge is `merge_item`), and out of `merged`.
 
 ## The read-only copy (v1.17.4)

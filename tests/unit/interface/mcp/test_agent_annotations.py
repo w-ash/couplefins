@@ -21,6 +21,7 @@ CHANGES = {
     "update_item",
     "set_item_date",
     "choose_option",
+    "reopen_decision",
     "set_party",
     "merge_party",
     "set_place",

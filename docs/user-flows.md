@@ -931,6 +931,7 @@ Shared household work on its own pages: projects, the tasks under them, decision
 - Given a Proposed item left from before, then the agent may open it or drop it at once
 - Given I tell the agent in my own words to delete an item that never should have been there, then it shows me what would go, and on my word the item, everything under it, and their history are gone for good, with no Undo; a change of mind is a drop instead (v1.20.6)
 - Given I ask the agent to record a decision's choice, then the chosen options are decided and the rest dropped at once, and the decision lands Final, even one we both decide, so Bob is asked nothing; the decision's owner can undo it, which reopens the decision
+- Given I ask the agent in my own words to reopen a decided or final decision, then it shows me the options and work that would open again, and on my word they do, with my words in the history; one Undo on the review page takes the whole reopening back; given no owner's words, the agent's call is refused (v1.21.1)
 
 **US-WORK-14** (v1.19.1): As a partner, I want links to the pages of what my agent names or changes, and an Undo for every change it makes, so that I can see and take back anything at once.
 

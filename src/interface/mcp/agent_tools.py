@@ -61,6 +61,7 @@ from src.application.use_cases.home.agent_writes import (
     agent_merge_party,
     agent_move_item,
     agent_place_item,
+    agent_reopen,
     agent_set_date,
     agent_set_party,
     agent_set_phase,
@@ -222,6 +223,17 @@ class ChooseArgs(_Write):
 
     def command(self) -> AgentChooseCommand:
         return AgentChooseCommand(self.decision, self.options, self.outcome)
+
+
+class ReopenArgs(_Write):
+    decision: Ref
+    why: str = Field(
+        min_length=1,
+        description=(
+            "Who asked and their own words, in quotation marks: "
+            'Alice asked: "let\'s look at the decks again". Refused without a quote that says more than a title.'
+        ),
+    )
 
 
 class BlockerArgs(_Write):
@@ -723,6 +735,29 @@ async def _choose(
     }
 
 
+async def _reopen(
+    args: ReopenArgs, principal: ServicePrincipal, _c: ToolContext
+) -> dict[str, object]:
+    result = await _run(args, agent_reopen, _ctx(args, principal), args.decision)
+    return {
+        "dry_run": args.dry_run,
+        "outcome": _outcome(args.dry_run),
+        "ref": format_ref(result.decision.ref),
+        "status": result.decision.status,
+        "was": result.was,
+        "reopened": [
+            {
+                "ref": format_ref(i.ref),
+                "title": UserData(i.title),
+                "type": i.type,
+                "was": i.status,
+            }
+            for i in result.reopened
+        ],
+        **await _links(args.dry_run, result.decision.id),
+    }
+
+
 async def _blocker(
     args: BlockerArgs, principal: ServicePrincipal, _c: ToolContext
 ) -> dict[str, object]:
@@ -1155,6 +1190,22 @@ AGENT_TOOLS: Final[tuple[AgentTool, ...]] = (
         WRITE,
         ChooseArgs,
         _choose,
+        effect="changes",
+    ),
+    _tool(
+        "reopen_decision",
+        "Reopen a decided or final decision, only when an owner (one of the two people "
+        "of the household) asks for it in their own words. Never reopen one on your "
+        "own view, for a flag, or to get past a refusal: ask the person instead. why "
+        "quotes the owner's words. The decision and its options are open again, and so is dropped "
+        "work under the options that never started; the outcome text stays, and what "
+        "waits on the decision waits again. A dry run lists the options and work that "
+        "would open (reopened): show it to the person first. Applies at once; one Undo "
+        "on the review page takes the whole reopening back, unless the decision or what "
+        f"is under it has changed since. {_TITLES} {_WRITE}",
+        WRITE,
+        ReopenArgs,
+        _reopen,
         effect="changes",
     ),
     _tool(

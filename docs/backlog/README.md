@@ -237,6 +237,7 @@ pnpm --prefix web check && pnpm --prefix web test
 | v1.20.11 | Python 3.15 in the code — lazy imports, `frozendict`, and `sentinel` replace the code that stood in for them ([spec](v1.20.x.md)) | Completed (2026-12-26) | S |
 | v1.20.12 | Wrap-up cleanup — the code noun `capture` follows the page word Inbox in the tables, the code, both APIs, the agent tools, the export, and the daily notice; the test database guard checks the name; the review list measured; Undo shown only where it applies; the suite passes locally; open test work settled; placeholder connection strings in tests; no compatibility leftovers (old session tokens, the import, held changes, retired roles), precise names, one piece for each job, money pages that compute nothing, and no dead routes ([spec](v1.20.x.md)) | Not Started | L |
 | v1.21.0 | Purchases the joint account should pay for — the `joint` tag counts a purchase on a personal card once, outside Settle Up, and Ownership shows what the joint account owes each person ([spec](v1.21.x.md)) | Completed (2026-12-29) | M |
+| v1.21.1 | An agent can reopen a decision — `reopen_decision` reopens a decided or final decision when an owner asks, with the owner's words in the history and one Undo for the whole reopening ([spec](v1.21.x.md)) | Built, not released | S |
 
 ## Infrastructure Readiness
 

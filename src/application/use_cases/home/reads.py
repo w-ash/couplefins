@@ -52,7 +52,8 @@ class Settlement:
 def settlements(changes: Sequence[Change]) -> dict[UUID, Settlement]:
     """Each record's settlement, from its changes (oldest first): the people whose
     applied status changes to Decided or Final are its newest status changes; an
-    agent's names the person it acts for."""
+    agent's names the person it acts for. An undo that brought a settlement back
+    settles nothing: the changes it brought back say who did."""
     people: dict[UUID, list[UUID]] = {}
     at: dict[UUID, datetime] = {}
     ended: set[UUID] = set()
@@ -61,6 +62,8 @@ def settlements(changes: Sequence[Change]) -> dict[UUID, Settlement]:
             continue
         if c.new_value not in SETTLED:
             ended.add(c.record_id)
+            continue
+        if c.reverses_change_id is not None:
             continue
         found = people.setdefault(c.record_id, [])
         who = (

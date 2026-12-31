@@ -60,7 +60,8 @@ _REFUSALS: Final[
     (lambda _t, _a, b: b == "merged", "Merge an item with Merge"),
     (
         lambda _t, a, _b: a in {"decided", "final"},
-        "Reopen the decision to change its status",
+        "Reopen the decision to change its status (reopen_decision for an agent, "
+        "only when an owner asks for it)",
     ),
     (lambda _t, a, _b: a == "merged", "A merged item stays merged"),
     (

@@ -40,6 +40,7 @@ def test_may_move(
 
 def test_a_refusal_names_the_way_to_do_it() -> None:
     assert "Reopen" in status_refusal("decision", "final", "open")
+    assert "reopen_decision" in status_refusal("decision", "decided", "dropped")
     assert "Choose" in status_refusal("decision", "open", "decided")
     assert "merged" in status_refusal("task", "merged", "open")
     assert "starts" in status_refusal("task", None, "done")
