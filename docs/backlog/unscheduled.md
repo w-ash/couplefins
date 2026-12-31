@@ -164,6 +164,21 @@ build it. Each story follows that series' shared rules and model.
           still shows no capital-account figure.
         - Outside this repo: depends on work in the private money model.
 
+- [ ] **Undo a reopening exactly when a chosen option was erased**
+    - Effort: S
+    - What: Undo of an agent's `reopen_decision` writes nothing when any option chosen before the
+      reopening was erased since, and is not refused because of an item erased elsewhere.
+    - Why: On a pick-any decision with two chosen options, one erased by `delete_item` after the
+      reopening, Undo makes the decision final with only the other. A decision settled only in
+      words can't be told from one whose only option was erased, so any `delete_item` since
+      refuses its Undo; the owner records the choice again.
+    - Dependencies: `reopen_decision` (v1.21.1)
+    - Status: Not Started
+    - Notes:
+        - `erase` removes an item's changes, so `_choice_moved` in
+          `src/application/use_cases/home/undo.py` can't tell which decision an erased option was
+          under. The `deleted` change could name the parent it had.
+
 - [ ] **OAuth sign-in for a person's own Claude**
     - Effort: L
     - What: A person connects their own Claude (a custom connector, or Claude Code in a session)

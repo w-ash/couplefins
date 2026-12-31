@@ -328,6 +328,27 @@ async def test_an_inner_decision_reopened_and_put_back_does_not_stop_the_undo() 
         assert (await w.item("Which finish"))["status"] == "final"
 
 
+async def test_undo_writes_nothing_once_an_inner_decision_was_reopened() -> None:
+    """Wax, dropped under an inner decision, opened with the outer one: Undo would drop
+    it under an inner decision now open."""
+    async with mcp_app() as client:
+        w = await _world(client)
+        await _decision(w)
+        await w.add("Which finish", "decision", "Oak")
+        for option in ("Oil", "Wax"):
+            await w.add(option, "option", "Which finish")
+        await w.call(
+            "choose_option", decision=w.refs["Which finish"],
+            options=[w.refs["Oil"]], **SAID,
+        )  # fmt: skip
+        await _choose(w)
+        await _reopen(w)
+        assert (await w.item("Wax"))["status"] == "open"
+        await w.call("reopen_decision", decision=w.refs["Which finish"], **ASKED)
+        assert await w.undo_last("Which wood") is False
+        assert (await w.item("Wax"))["status"] == "open"
+
+
 async def test_an_option_merged_since_the_choice_stays_merged() -> None:
     async with mcp_app() as client:
         w = await _world(client)

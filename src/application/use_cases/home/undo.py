@@ -369,9 +369,14 @@ async def _choice_moved(
     ]
     if any(
         c.field == "status"
-        and c.new_value in SETTLED
         and c.state == "applied"
-        and c.record_id in opened
+        and (
+            c.new_value in SETTLED
+            if c.record_id in opened
+            # Another decision under this one reopened since may have opened, too, work
+            # and options this Reopen did.
+            else c.old_value in SETTLED and c.new_value == "open"
+        )
         for c in since
     ):
         return True
