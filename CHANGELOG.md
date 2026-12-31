@@ -10,6 +10,16 @@ deploy. There is no `[Unreleased]` section.
 Versions before 1.14.0 predate this file. Their scope is recorded per series in
 `docs/backlog/completed/` and in the version matrix in `docs/backlog/README.md`.
 
+## [1.21.1] - 2026-12-31
+
+### Added
+
+- `reopen_decision`, an agent tool that reopens a decided or final decision when one of you asks for it. The agent must quote your words in its why, which the history keeps, and a dry run first lists the options and work that would open again. One Undo on the review page takes the whole reopening back, unless the choice has changed since.
+
+### Changed
+
+- When an agent's plain change to a settled decision is refused, the message names `reopen_decision` and says it is only for when an owner asks.
+
 ## [1.21.0] - 2026-12-29
 
 ### Added
