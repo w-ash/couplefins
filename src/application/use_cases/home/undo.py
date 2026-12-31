@@ -368,22 +368,34 @@ async def _choice_moved(
         if c.record_kind == ITEM and c.at > reopening[0].at
     ]
     if any(
-        c.field == "status" and c.new_value in SETTLED and c.state == "applied"
+        c.field == "status"
+        and c.new_value in SETTLED
+        and c.state == "applied"
+        and c.record_id in opened
         for c in since
     ):
         return True
+    # An item added since and dropped again stands in no choice's way.
+    taken_back = {
+        c.record_id
+        for c in since
+        if c.field == "ref" and items[c.record_id].status == "dropped"
+    }
     newest: dict[tuple[UUID, str], Change] = {}
     oldest: dict[tuple[UUID, str], Change] = {}
     for c in since:  # newest first
-        if c.field in {"type", "parent_id", "outcome"}:
+        if (
+            c.field in {"type", "parent_id", "outcome"}
+            and c.record_id not in taken_back
+        ):
             newest.setdefault((c.record_id, c.field), c)
             oldest[c.record_id, c.field] = c
     if any(c.new_value != oldest[key].old_value for key, c in newest.items()):
         return True
     options = [c for c in reopening if opened[c.record_id].type == "option"]
-    if not options or any(c.old_value == "decided" for c in options):
+    if any(c.old_value == "decided" for c in options):
         return False
-    # No chosen option is left: one was erased since, or the choice was only in words.
+    # No chosen option is left: it was erased since, or the choice was only in words.
     return any(
         c.field == "deleted" and c.at > reopening[0].at
         for c in await uow.changes.list_by_actor_between(

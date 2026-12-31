@@ -578,7 +578,7 @@ async def agent_choose(
 
 
 # Words in quotation marks, straight or curly; an inch mark opens no quote.
-_QUOTE: Final = re.compile(r'(?<!\w)"([^"]*)"|“([^“”]*)”')
+_QUOTE: Final = re.compile(r'(?<!\w)"([^"]*)"|“([^”]*)”')
 _WORD: Final = re.compile(r"\w")
 
 

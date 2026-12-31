@@ -99,6 +99,7 @@ async def test_a_decider_not_recorded_is_refused() -> None:
     [
         ('Alice asked: "reopen the deck"', True),
         ("Alice asked: “reopen the deck”", True),
+        ("Alice asked: “reopen “Which wood” please”", True),
         ("Alice asked to reopen the deck", False),
         ("The deck's price changed, it's worth another look", False),
         ('Alice asked: ""', False),

@@ -283,6 +283,51 @@ async def test_a_choice_only_in_words_comes_back_unless_an_option_was_erased(
         assert await w.undo_last("Which wood") is not erased
 
 
+async def test_an_added_option_taken_back_does_not_stop_the_undo() -> None:
+    async with mcp_app() as client:
+        w = await _world(client)
+        await _settled(w)
+        await _reopen(w)
+        await w.call(
+            "add_item", type="option", title="Pine", parent=w.refs["Which wood"],
+            **SAID,
+        )  # fmt: skip
+        [pine] = [i for i in (await read_all())["items"] if i["title"] == "Pine"]
+        w.ids["Pine"] = pine["id"]
+        assert await w.undo_last("Which wood") is False
+        assert await w.undo_last("Pine") is True
+        assert await w.undo_last("Which wood") is True
+        assert await _statuses(w) == SETTLED
+
+
+async def test_undo_writes_nothing_once_the_only_option_was_erased() -> None:
+    async with mcp_app() as client:
+        w = await _world(client)
+        await w.add("Which wood", "decision", "Fence")
+        await w.add("Oak", "option", "Which wood")
+        await _choose(w)
+        await _reopen(w)
+        await w.call("delete_item", item=w.refs["Oak"], **SAID)
+        assert await w.undo_last("Which wood") is False
+
+
+async def test_an_inner_decision_reopened_and_put_back_does_not_stop_the_undo() -> None:
+    async with mcp_app() as client:
+        w = await _world(client)
+        await _decision(w)
+        await w.add("Which finish", "decision", "Oak")
+        await w.call(
+            "choose_option", decision=w.refs["Which finish"], outcome="Oil", **SAID
+        )
+        await _choose(w)
+        await _reopen(w)
+        await w.call("reopen_decision", decision=w.refs["Which finish"], **ASKED)
+        assert await w.undo_last("Which finish") is True
+        assert await w.undo_last("Which wood") is True
+        assert await _statuses(w) == SETTLED
+        assert (await w.item("Which finish"))["status"] == "final"
+
+
 async def test_an_option_merged_since_the_choice_stays_merged() -> None:
     async with mcp_app() as client:
         w = await _world(client)
